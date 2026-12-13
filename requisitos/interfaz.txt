@@ -1,0 +1,2 @@
+# Lo mínimo para abrir la ventana de CubeMix (va dentro del zip).
+pywebview==6.*

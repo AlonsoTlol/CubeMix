@@ -1,0 +1,15 @@
+# El motor de IA y audio. CubeMix lo instala la primera vez que se abre (pantalla "Preparar").
+# torch y torchaudio se instalan aparte, con CUDA (NVIDIA) o sin ella (CPU): ver cubemix/preparar.py
+numpy>=2.0
+scipy>=1.13
+soundfile>=0.12
+soxr>=0.5
+librosa>=0.11
+pedalboard>=0.9.16
+pyloudnorm>=0.1.1
+audio-separator>=0.30
+demucs>=4.0.1
+faster-whisper>=1.1
+transformers>=4.45
+huggingface_hub>=0.25
+audioread>=3.0

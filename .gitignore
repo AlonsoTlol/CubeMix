@@ -1,0 +1,7 @@
+venv/
+datos/
+__pycache__/
+*.pyc
+dist/
+construir/
+herramientas/

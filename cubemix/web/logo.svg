@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- CubeMix: dos discos que se mezclan (la música de una canción y la voz de otra) -->
+  <defs>
+    <linearGradient id="rosa" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff7ae5"/><stop offset="1" stop-color="#ff3d8b"/>
+    </linearGradient>
+    <linearGradient id="cian" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5ff6ff"/><stop offset="1" stop-color="#7c5cff"/>
+    </linearGradient>
+    <radialGradient id="vinilo" cx=".42" cy=".38" r=".75">
+      <stop offset="0" stop-color="#3a2d6e"/><stop offset=".55" stop-color="#1c1440"/><stop offset="1" stop-color="#0f0a26"/>
+    </radialGradient>
+    <linearGradient id="reflejo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="halo" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+
+  <!-- resplandor -->
+  <circle cx="176" cy="140" r="64" fill="#3ef2ff" opacity=".6" filter="url(#halo)"/>
+  <circle cx="80" cy="140" r="64" fill="#ff4fd8" opacity=".6" filter="url(#halo)"/>
+
+  <!-- disco de atrás: la música (cian) -->
+  <circle cx="176" cy="140" r="64" fill="url(#vinilo)" stroke="#0b0720" stroke-width="8"/>
+  <g fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="2">
+    <circle cx="176" cy="140" r="53"/><circle cx="176" cy="140" r="44"/><circle cx="176" cy="140" r="36"/>
+  </g>
+  <circle cx="176" cy="140" r="25" fill="url(#cian)" stroke="#0b0720" stroke-width="5"/>
+  <g fill="#0b0720"><rect x="164" y="136" width="5" height="12" rx="2"/><rect x="172" y="128" width="5" height="20" rx="2"/><rect x="180" y="132" width="5" height="16" rx="2"/></g>
+
+  <!-- disco de delante: la voz (rosa) -->
+  <circle cx="80" cy="140" r="64" fill="url(#vinilo)" stroke="#0b0720" stroke-width="8"/>
+  <g fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="2">
+    <circle cx="80" cy="140" r="53"/><circle cx="80" cy="140" r="44"/><circle cx="80" cy="140" r="36"/>
+  </g>
+  <path d="M33 118 A53 53 0 0 1 66 89" fill="none" stroke="url(#reflejo)" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="80" cy="140" r="25" fill="url(#rosa)" stroke="#0b0720" stroke-width="5"/>
+  <path d="M63 140 h4 l4 -9 l5 18 l5 -18 l5 18 l4 -9 h5" fill="none" stroke="#0b0720" stroke-width="4"
+        stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- chispa donde se juntan -->
+  <path d="M128 30 C132 48 136 52 154 56 C136 60 132 64 128 82 C124 64 120 60 102 56 C120 52 124 48 128 30 Z"
+        fill="#ffd23f" stroke="#0b0720" stroke-width="5" stroke-linejoin="round"/>
+
+  <!-- notas -->
+  <g fill="#ffd23f" stroke="#0b0720" stroke-width="4" stroke-linejoin="round">
+    <path d="M212 34 v32 a10 8 0 1 1 -6 -7 v-29 l22 -6 v10 z"/>
+    <path d="M36 36 v26 a9 7 0 1 1 -6 -6 v-24 z"/>
+  </g>
+</svg>

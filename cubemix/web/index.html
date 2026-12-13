@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>CubeMix</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<canvas id="cielo"></canvas>
+<div class="suelo"></div>
+<div class="horizonte"></div>
+
+<div id="app">
+  <header class="cabecera">
+    <img class="mini-logo" src="logo.svg" alt="" data-ir="inicio">
+    <div class="marca" data-ir="inicio">CubeMix</div>
+    <div class="hueco"></div>
+    <span id="chip-motor" class="chip"><span class="punto"></span><span data-t="motor_mirando">Mirando el motor…</span></span>
+    <button class="boton peque gris" id="b-idioma">EN</button>
+  </header>
+
+  <main>
+    <!-- ============================================================ INICIO -->
+    <section id="p-inicio" class="pantalla">
+      <div class="portada">
+        <img class="logo-grande" src="logo.svg" alt="CubeMix">
+        <div class="nombre-grande" id="nombre-grande"></div>
+        <div class="lema" data-t="lema">Junta la <b>voz</b> de una canción con la <b>música</b> de otra. Gratis, con IA en tu PC.</div>
+        <div class="usos">
+          <span class="uso rosa">🎉 <span data-t="uso_fiesta">Mashups para fiestas</span></span>
+          <span class="uso cian">🎬 <span data-t="uso_edits">Música para edits y vídeos</span></span>
+          <span class="uso amarillo">🎤 <span data-t="uso_versiones">Versiones y remixes</span></span>
+          <span class="uso verde">🎮 <span data-t="uso_gd">NONGs de Geometry Dash</span></span>
+        </div>
+        <div class="acciones">
+          <button class="boton grande latido" id="b-nuevo"><span class="ico">✚</span><span data-t="nuevo">¡Nuevo mashup!</span></button>
+        </div>
+        <div class="lista-proyectos" id="lista-proyectos"></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ PREPARAR -->
+    <section id="p-preparar" class="pantalla">
+      <div class="progreso-caja panel">
+        <div class="titulo cian" data-t="prep_titulo">¡Hay que preparar CubeMix!</div>
+        <p class="sub" data-t="prep_texto">La primera vez, CubeMix descarga su motor de IA y sus modelos (unos 10 GB con gráfica NVIDIA, unos 6 GB sin ella). Solo se hace una vez y todo se queda dentro de la carpeta de CubeMix.</p>
+        <p id="prep-grafica" class="sub"></p>
+        <div class="pista-salto" id="prep-pista"><div class="linea"><div class="lleno"></div></div><div class="rueda"><div class="vinilo"></div></div></div>
+        <div class="porcentaje titulo" id="prep-porc">0%</div>
+        <p id="prep-detalle" class="sub"></p>
+        <button class="boton grande amarillo" id="b-preparar"><span class="ico">⬇</span><span data-t="prep_boton">¡Preparar!</span></button>
+      </div>
+    </section>
+
+    <!-- ============================================================ NUEVO -->
+    <section id="p-nuevo" class="pantalla">
+      <div class="titulo centro" data-t="nuevo_titulo">Nuevo mashup</div>
+      <div class="pasos-form">
+        <div class="panel">
+          <h2><span class="num">1</span><span data-t="paso1">La canción base (la música)</span></h2>
+          <div class="pestanas" id="tabs-gd">
+            <button class="on" data-v="archivo" data-t="tab_mp3">Mi archivo</button>
+            <button data-v="ng" data-t="tab_ng">🎮 Geometry Dash</button>
+          </div>
+          <div id="gd-ng" class="oculto">
+            <div class="fila">
+              <input class="entrada" id="ng-id" placeholder="109650" inputmode="numeric">
+              <button class="boton cian peque" id="b-ng"><span data-t="buscar">Buscar</span></button>
+            </div>
+            <div class="nota-pie" data-t="ng_nota">El ID de Newgrounds de la canción del nivel. CubeMix la descarga igual que el juego.</div>
+          </div>
+          <div id="gd-archivo">
+            <div class="fila">
+              <input class="entrada" id="gd-ruta" data-t-ph="ruta_ph" placeholder="Ruta del audio…">
+              <button class="boton cian peque" data-elegir="gd-ruta"><span data-t="elegir">Elegir…</span></button>
+            </div>
+            <div class="nota-pie" data-t="base_nota">La canción que pone la música y el ritmo. La voz se adapta a ella.</div>
+          </div>
+          <div id="ficha-gd"></div>
+        </div>
+
+        <div class="panel">
+          <h2><span class="num">2</span><span data-t="paso2">La canción con la voz</span></h2>
+          <div class="fila">
+            <input class="entrada" id="letra-ruta" data-t-ph="ruta_ph" placeholder="Ruta del audio…">
+            <button class="boton cian peque" data-elegir="letra-ruta"><span data-t="elegir">Elegir…</span></button>
+          </div>
+          <div class="campo"><label data-t="titulo_letra">Título (artista - canción)</label><input class="entrada" id="letra-titulo" placeholder="The Weeknd - Blinding Lights"></div>
+          <div class="campo"><label data-t="idioma_letra">Idioma de la letra</label>
+            <select class="entrada" id="letra-idioma">
+              <option value="" data-t="auto">Detectar solo</option>
+              <option value="en">English</option><option value="es">Español</option><option value="pt">Português</option>
+              <option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option>
+            </select>
+          </div>
+          <div class="nota-pie" data-t="letra_nota">Usa tu propio archivo de audio. CubeMix no descarga de YouTube.</div>
+        </div>
+
+        <div class="panel">
+          <h2><span class="num">3</span><span data-t="paso3">Solo un trozo (opcional)</span></h2>
+          <label class="interruptor"><input type="checkbox" id="tramo-on"><span class="pista"></span><span data-t="tramo_usar">Poner la voz solo en un trozo de la base</span></label>
+          <div class="fila" id="tramo-campos" style="margin-top:10px">
+            <input class="entrada" id="tramo-ini" placeholder="3:12.40" disabled>
+            <span>→</span>
+            <input class="entrada" id="tramo-fin" placeholder="4:36.40" disabled>
+          </div>
+          <div class="nota-pie" data-t="tramo_nota">Fuera de ese trozo la canción base queda idéntica (por ejemplo, la parte que usa un nivel o un vídeo).</div>
+        </div>
+
+        <div class="panel">
+          <h2><span class="num">4</span><span data-t="paso4">Nombre</span></h2>
+          <div class="campo"><label data-t="nombre_mashup">Nombre del mashup</label><input class="entrada" id="nombre" placeholder="Maths x Blinding Lights"></div>
+          <div class="sfh oculto" id="sfh"><span class="chip"><span data-t="sfh_espera">Elige las dos canciones y miro Song File Hub</span></span></div>
+        </div>
+
+        <div class="ancho centro">
+          <button class="boton grande amarillo" id="b-analizar" disabled><span class="ico">⚡</span><span data-t="analizar">¡Analizar!</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ PROGRESO -->
+    <section id="p-progreso" class="pantalla">
+      <div class="progreso-caja panel">
+        <div class="titulo rosa" id="prog-titulo" data-t="prog_titulo">La IA está escuchando…</div>
+        <div class="pista-salto" id="prog-pista"><div class="linea"><div class="lleno"></div></div><div class="rueda"><div class="vinilo"></div></div></div>
+        <div class="porcentaje titulo" id="prog-porc">0%</div>
+        <div class="sub" id="prog-texto"></div>
+        <div class="lista-pasos" id="prog-pasos"></div>
+        <div class="consejo" id="consejo"></div>
+        <p><button class="boton peque rojo" id="b-cancelar"><span data-t="cancelar">Cancelar</span></button></p>
+      </div>
+    </section>
+
+    <!-- ============================================================ EDITOR -->
+    <section id="p-editor" class="pantalla">
+      <div class="barra">
+        <span class="nombre-proy" id="ed-nombre"></span>
+        <button class="boton redondo cian" id="b-play" title="Espacio">▶</button>
+        <button class="boton redondo gris" id="b-stop">■</button>
+        <div class="reloj" id="ed-reloj">0:00.0</div>
+        <div class="tono-caja" data-t-title="tono_ayuda" title="La voz nunca cambia de tono: si hace falta, se cambia la canción base entera">
+          <span data-t="tono_gd">Tono de la canción base</span>
+          <button class="boton peque gris" id="b-tono-menos">−</button><span class="v" id="ed-tono">0</span><button class="boton peque gris" id="b-tono-mas">+</button>
+          <span class="chip" id="ed-tonos"></span>
+        </div>
+        <span class="chip cian" id="ed-bpm"></span>
+        <span class="chip" id="ed-compas"></span>
+        <div class="hueco" style="flex:1"></div>
+        <button class="boton peque gris" id="b-zoom-menos">🔍−</button>
+        <button class="boton peque gris" id="b-zoom-mas">🔍+</button>
+        <button class="boton peque rosa" id="b-propuesta"><span data-t="propuesta">Propuesta automática</span></button>
+        <button class="boton amarillo" id="b-montar"><span class="ico">💿</span><span data-t="montar">Montar MP3</span></button>
+      </div>
+      <div class="zona-editor">
+        <div class="panel linea-caja">
+          <div class="linea-scroll" id="linea-scroll"><div class="lienzo" id="lienzo"></div></div>
+        </div>
+        <div class="lateral">
+          <div class="panel detalle" id="detalle">
+            <h3 data-t="frase_sel">Frase elegida</h3>
+            <div id="detalle-cuerpo" class="sub" data-t="frase_nada">Pulsa una frase de la línea de tiempo. Arrástrala para moverla de compás en compás.</div>
+          </div>
+          <div class="panel">
+            <h3 data-t="biblioteca">Trozos de la letra</h3>
+            <div class="nota-pie" data-t="biblioteca_nota" style="margin:0 0 8px">Arrastra un trozo a la línea de tiempo: su golpe cae en el compás donde lo sueltes.</div>
+            <div class="biblioteca" id="biblioteca"></div>
+          </div>
+          <div class="panel">
+            <div class="leyenda">
+              <span><i style="background:#19b866"></i><span data-t="ley_bien">Encaja con los acordes</span></span>
+              <span><i style="background:#f09a12"></i><span data-t="ley_medio">Regular</span></span>
+              <span><i style="background:#d8243f"></i><span data-t="ley_mal">Choca</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ RESULTADO -->
+    <section id="p-resultado" class="pantalla">
+      <div class="resultado">
+        <div class="centro"><div class="trofeo" id="res-trofeo">🏆</div><div class="titulo" id="res-titulo" data-t="res_titulo">¡Mashup listo!</div></div>
+        <div class="panel">
+          <div class="fila"><h2 id="res-archivo" style="margin:0;flex:1"></h2>
+            <button class="boton peque cian" id="b-carpeta"><span data-t="abrir_carpeta">Abrir carpeta</span></button>
+            <button class="boton peque gris" id="b-volver"><span data-t="volver_editar">Volver a la línea de tiempo</span></button>
+          </div>
+          <audio id="res-audio" controls preload="metadata"></audio>
+          <div class="nota-pie" data-t="res_nota">Empieza y dura exactamente lo mismo que la canción base (sync 0 ms): puedes ponerlo en su lugar en cualquier sitio.</div>
+          <div class="nota-pie oculto" id="res-nota-gd" data-t="res_nota_gd">🎮 En Geometry Dash, ponlo como NONG de la canción del nivel.</div>
+        </div>
+        <div class="comprobaciones" id="res-compr"></div>
+        <div class="rejilla" style="grid-template-columns:1fr 1fr">
+          <div class="panel"><h3 data-t="res_lufs">Volumen por partes</h3><div id="res-lufs"></div></div>
+          <div class="panel"><h3 data-t="res_letra">¿Se entiende la letra?</h3><div id="res-letra"></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="avisos"></div>
+<canvas id="confeti"></canvas>
+<script src="i18n.js"></script>
+<script src="fondo.js"></script>
+<script src="linea.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
