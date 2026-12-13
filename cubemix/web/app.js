@@ -54,7 +54,8 @@ const App = {
     // para capturas y pruebas: ?abrir=<id> abre un proyecto (y &resultado su informe)
     const q = new URLSearchParams(location.search);
     if (q.get("abrir")) setTimeout(() => this.abrirProyecto(q.get("abrir")).then(() => { if (q.has("resultado")) this.mostrarResultado(); }), 300);
-    api("estado").then(e => { this.ventana = e.ventana; if (e.motor) this.estadoMotor(e.motor); if (e.ocupado && e.trabajo) this.mostrarProgreso(e.trabajo.accion); if (e.preparando) { this.irA("preparar"); $("#b-preparar").disabled = true; } });
+    // al abrir, el motor se revisa unos segundos ("comprobar"): eso no es un trabajo que enseñar
+    api("estado").then(e => { this.ventana = e.ventana; if (e.motor) this.estadoMotor(e.motor); if (e.ocupado && e.trabajo && e.trabajo.accion !== "comprobar") this.mostrarProgreso(e.trabajo.accion); if (e.preparando) { this.irA("preparar"); $("#b-preparar").disabled = true; } });
     let ci = 0;
     setInterval(() => { const c = t("consejos"); const el = $("#consejo"); el.style.opacity = 0; setTimeout(() => { el.innerHTML = "💡 " + c[ci++ % c.length]; el.style.opacity = 1; }, 400); }, 7000);
     $("#consejo").innerHTML = "💡 " + t("consejos")[0];
