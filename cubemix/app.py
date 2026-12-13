@@ -1,10 +1,14 @@
 """La ventana de CubeMix.
 
 Una página web local (``cubemix/web``) dentro de una ventana de escritorio
-(pywebview, que en Windows usa el WebView2 que ya trae el sistema). La página
+(pywebview: en Windows usa el WebView2 que ya trae el sistema y en Mac el WebKit
+del sistema). En Linux, y en Mac si la ventana no se puede abrir, la misma página
+se abre en el navegador (Chrome o Chromium en modo aplicación si están; si no, el
+navegador de siempre) y CubeMix se cierra solo al cerrar la pestaña. La página
 habla con este proceso por HTTP en ``127.0.0.1`` (solo tu PC):
 
 * ``POST /api/<metodo>``  llamadas (crear proyecto, guardar colocación...)
+* ``POST /subir``          copia una canción elegida en el navegador a ``datos/subidas``
 * ``GET  /eventos``        progreso del motor en directo (Server-Sent Events)
 * ``GET  /p/<id>/...``     audio del proyecto para la línea de tiempo
 
@@ -20,7 +24,9 @@ import json
 import mimetypes
 import os
 import queue
+import re
 import secrets
+import shutil
 import subprocess
 import sys
 import threading
@@ -46,6 +52,7 @@ class Motor:
         self.ultimo: dict = {}
         self.estado_motor: dict | None = None
         self.bloqueo = threading.Lock()
+        self.pagina_vista = False         # alguna página se ha conectado a /eventos
 
     def emitir(self, ev: dict) -> None:
         if self.trabajo:
@@ -215,8 +222,7 @@ def api_cancelar(_):
 def api_abrir_carpeta(d):
     c = proyecto.carpeta(d["id"]) / "salida"
     c.mkdir(exist_ok=True)
-    if os.name == "nt":
-        os.startfile(str(c))  # noqa: S606  (solo cuando el usuario pulsa el botón)
+    rutas.abrir(c)
     return {"ok": True}
 
 
@@ -293,6 +299,8 @@ class Manejador(BaseHTTPRequestHandler):
     def do_POST(self):
         url = urllib.parse.urlparse(self.path)
         partes = [p for p in url.path.split("/") if p]
+        if partes == ["subir"]:
+            return self._subir(url)
         if len(partes) != 2 or partes[0] != "api" or partes[1] not in API:
             return self._enviar(404, b"{}", "application/json")
         if self.headers.get("X-CubeMix") != Manejador.clave:      # solo la página de CubeMix
@@ -306,7 +314,58 @@ class Manejador(BaseHTTPRequestHandler):
         except Exception as e:
             self._enviar(500, json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False).encode(), "application/json")
 
+    def _subir(self, url):
+        """El navegador no da la ruta de un archivo: la página manda la canción y se guarda
+        en ``datos/subidas`` (si ya está, con el mismo tamaño, se usa la que hay)."""
+        n = int(self.headers.get("Content-Length") or 0)
+        if self.headers.get("X-CubeMix") != Manejador.clave:
+            return self._rechazar(n, 403, "clave")
+        nombre = urllib.parse.parse_qs(url.query).get("nombre", [""])[0]
+        nombre = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", Path(nombre).name).strip(" .") or "cancion"
+        if Path(nombre).suffix.lower() not in AUDIO or not 0 < n <= MAX_SUBIDA:
+            return self._rechazar(n, 400, "no_audio")
+        destino = rutas.subidas() / nombre
+        i = 1
+        while destino.exists() and destino.stat().st_size != n:
+            destino = destino.with_name(f"{Path(nombre).stem} ({i}){Path(nombre).suffix}")
+            i += 1
+        if destino.exists():
+            self._leer_y_tirar(n)
+        else:
+            tmp = destino.with_name(destino.name + ".parcial")
+            with open(tmp, "wb") as f:
+                quedan = n
+                while quedan:
+                    trozo = self.rfile.read(min(quedan, 1 << 20))
+                    if not trozo:
+                        break
+                    f.write(trozo)
+                    quedan -= len(trozo)
+            if quedan:
+                tmp.unlink(missing_ok=True)
+                return self._enviar(400, json.dumps({"error": "cortado"}).encode(), "application/json")
+            tmp.replace(destino)
+        self._enviar(200, json.dumps({"ruta": str(destino)}, ensure_ascii=False).encode("utf-8"),
+                     "application/json; charset=utf-8")
+
+    def _leer_y_tirar(self, n: int) -> None:
+        while n > 0:
+            trozo = self.rfile.read(min(n, 1 << 20))
+            if not trozo:
+                break
+            n -= len(trozo)
+
+    def _rechazar(self, n: int, codigo: int, error: str):
+        """Contesta con error. Si el navegador aún está mandando el archivo y se corta la
+        conexión, solo ve "Failed to fetch": se lee antes (si no es enorme)."""
+        if n <= MAX_SUBIDA:
+            self._leer_y_tirar(n)
+        else:
+            self.close_connection = True
+        self._enviar(codigo, json.dumps({"error": error}).encode(), "application/json")
+
     def _eventos(self):
+        MOTOR.pagina_vista = True
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-store")
@@ -327,6 +386,10 @@ class Manejador(BaseHTTPRequestHandler):
             MOTOR.oyentes.remove(q)
 
 
+AUDIO = {".mp3", ".ogg", ".wav", ".flac", ".m4a", ".opus", ".aac"}
+MAX_SUBIDA = 1 << 30            # 1 GB
+
+
 def servidor(puerto: int = 0, clave: str | None = None) -> tuple[ThreadingHTTPServer, str]:
     Manejador.clave = clave or secrets.token_hex(16)
     s = ThreadingHTTPServer(("127.0.0.1", puerto), Manejador)
@@ -336,7 +399,6 @@ def servidor(puerto: int = 0, clave: str | None = None) -> tuple[ThreadingHTTPSe
 
 
 def main(argv: list[str] | None = None) -> int:
-    global VENTANA
     argv = sys.argv[1:] if argv is None else argv
     puerto = int(argv[argv.index("--puerto") + 1]) if "--puerto" in argv else 0
     clave = argv[argv.index("--clave") + 1] if "--clave" in argv else None   # solo para pruebas
@@ -344,41 +406,110 @@ def main(argv: list[str] | None = None) -> int:
         os.environ["CUBEMIX_MODELOS"] = argv[argv.index("--modelos") + 1]
     srv, url = servidor(puerto, clave)
     comprobar_motor()
-    if "--navegador" in argv:
+    if "--navegador" in argv:        # pruebas: solo el servidor, sin abrir nada
         print(url, flush=True)
         try:
             while True:
                 time.sleep(3600)
         except KeyboardInterrupt:
             return 0
-    import webview
+    if rutas.SISTEMA == "linux" or not _ventana(url, "--oculto" in argv):
+        _en_navegador(url)
+    MOTOR.cancelar()
+    srv.shutdown()
+    return 0
 
-    oculto = "--oculto" in argv      # prueba: abre la ventana sin enseñarla, mira la página y se cierra
-    _id_de_aplicacion()
-    VENTANA = webview.create_window(NOMBRE, url, width=1380, height=880, min_size=(1100, 700),
-                                    background_color="#140a33", text_select=False, hidden=oculto)
-    VENTANA.events.shown += lambda: _poner_icono(VENTANA)
 
-    def prueba():
+def _ventana(url: str, oculto: bool) -> bool:
+    """La ventana propia de CubeMix (Windows y Mac). Devuelve False si no se ha podido abrir."""
+    global VENTANA
+
+    def prueba():         # --oculto: abre la ventana sin enseñarla, mira la página y se cierra
         VENTANA.events.loaded.wait(60)
         time.sleep(3)
         r = VENTANA.evaluate_js("[document.title, document.querySelector('#chip-motor')?.innerText || '']")
         print("PRUEBA", json.dumps(r, ensure_ascii=False), flush=True)
         VENTANA.destroy()
 
-    webview.start(prueba if oculto else None, private_mode=False, storage_path=str(rutas.carpeta("navegador")))
-    MOTOR.cancelar()
-    srv.shutdown()
-    return 0
+    try:
+        import webview
+
+        _id_de_aplicacion()
+        VENTANA = webview.create_window(NOMBRE, url, width=1380, height=880, min_size=(1100, 700),
+                                        background_color="#140a33", text_select=False, hidden=oculto)
+        VENTANA.events.shown += lambda: _poner_icono(VENTANA)
+        webview.start(prueba if oculto else None, private_mode=False, storage_path=str(rutas.carpeta("navegador")))
+    except Exception as e:
+        VENTANA = None
+        if MOTOR.pagina_vista:              # la ventana llegó a funcionar: no abrir otra
+            return True
+        print(f"No se ha podido abrir la ventana ({e}); voy al navegador.", flush=True)
+        return False
+    return True
+
+
+def _en_navegador(url: str) -> None:
+    """Abre CubeMix en el navegador y espera. Se cierra solo cuando no queda ninguna página
+    de CubeMix abierta (30 s; la desconexión se nota al siguiente latido, cada 15 s)
+    y el motor no está trabajando."""
+    print(f"\nCubeMix está abierto en tu navegador. Si no lo ves, copia esta dirección:\n  {url}\n"
+          "Para cerrarlo, cierra la pestaña de CubeMix (o pulsa Ctrl+C aquí).\n", flush=True)
+    _abrir_navegador(url)
+    sola, espera = 0.0, 0.0
+    try:
+        while True:
+            time.sleep(1)
+            if not MOTOR.pagina_vista:
+                espera += 1
+                if espera > 600:             # nadie la ha abierto en 10 minutos
+                    return
+                continue
+            sola = 0 if (MOTOR.oyentes or MOTOR.ocupado() or PREPARANDO.is_set()) else sola + 1
+            if sola >= 30:
+                return
+    except KeyboardInterrupt:
+        return
+
+
+def _abrir_navegador(url: str) -> None:
+    """Chrome, Chromium, Brave o Edge en modo aplicación (una ventana sin pestañas ni barra);
+    si no hay ninguno, el navegador predeterminado."""
+    import webbrowser
+
+    if rutas.SISTEMA == "linux":
+        for exe in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "brave-browser",
+                    "microsoft-edge", "microsoft-edge-stable"):
+            ruta = shutil.which(exe)
+            if ruta:
+                try:
+                    subprocess.Popen([ruta, f"--app={url}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     start_new_session=True)
+                    return
+                except OSError:
+                    pass
+    webbrowser.open(url)
 
 
 def _id_de_aplicacion() -> None:
-    """Windows agrupa la ventana como "CubeMix" en la barra de tareas, no como Python."""
+    """Windows agrupa la ventana como "CubeMix" en la barra de tareas, no como Python;
+    en Mac, el Dock y el menú dicen "CubeMix" y llevan su icono."""
     if os.name == "nt":
         try:
             import ctypes
 
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("AlonsoTlol.CubeMix")
+        except Exception:
+            pass
+    elif rutas.SISTEMA == "mac":
+        try:
+            import AppKit
+            import Foundation
+
+            info = Foundation.NSBundle.mainBundle().infoDictionary()
+            info["CFBundleName"] = NOMBRE
+            img = AppKit.NSImage.alloc().initWithContentsOfFile_(str(rutas.WEB / "icono.png"))
+            if img:
+                AppKit.NSApplication.sharedApplication().setApplicationIconImage_(img)
         except Exception:
             pass
 

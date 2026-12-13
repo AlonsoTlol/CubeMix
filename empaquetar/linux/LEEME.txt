@@ -1,0 +1,31 @@
+CubeMix - junta la voz de una canción con la música de otra / put the vocals of one song on the music of another
+https://github.com/AlonsoTlol/CubeMix
+
+ESPAÑOL
+1. Abre CubeMix.sh (doble clic y "Ejecutar", o en una terminal: ./CubeMix.sh).
+   Se abre en tu navegador (en una ventana propia si tienes Chrome o Chromium).
+2. La primera vez pulsa "Preparar": descarga el motor de IA y los modelos en la
+   carpeta "datos" (solo una vez, necesita internet).
+3. Pulsa "Nuevo mashup" y sigue los pasos.
+Para tenerlo en el menú de aplicaciones: ./CubeMix.sh --menu
+CubeMix se cierra solo un rato después de cerrar su pestaña.
+Tus proyectos y los MP3 se guardan en datos/proyectos. Para llevarte CubeMix a otro
+sitio, mueve la carpeta entera.
+Necesita Linux de 64 bits (Ubuntu 22.04 o más nuevo, o parecido). Se recomienda
+gráfica NVIDIA con su driver instalado.
+
+ENGLISH
+1. Open CubeMix.sh (double-click and "Run", or in a terminal: ./CubeMix.sh).
+   It opens in your browser (in its own window if you have Chrome or Chromium).
+2. The first time, press "Prepare": it downloads the AI engine and the models into
+   the "datos" folder (only once, needs internet).
+3. Press "New mashup" and follow the steps.
+To add it to your applications menu: ./CubeMix.sh --menu
+CubeMix closes by itself a little while after you close its tab.
+Your projects and MP3s are saved in datos/proyectos. To move CubeMix, move the
+whole folder.
+Needs 64-bit Linux (Ubuntu 22.04 or newer, or similar). An NVIDIA graphics card
+with its driver installed is recommended.
+
+CubeMix es software libre (GPL-3.0): ver LICENSE y THIRD_PARTY.md.
+CubeMix is free software (GPL-3.0): see LICENSE and THIRD_PARTY.md.

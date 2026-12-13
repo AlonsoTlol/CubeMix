@@ -1,0 +1,29 @@
+CubeMix - junta la voz de una canción con la música de otra / put the vocals of one song on the music of another
+https://github.com/AlonsoTlol/CubeMix
+
+ESPAÑOL (versión beta)
+1. La primera vez: clic derecho en CubeMix.command > Abrir > Abrir. (macOS avisa
+   porque CubeMix no está firmado por Apple.) Las demás veces, doble clic.
+2. La primera vez pulsa "Preparar": descarga el motor de IA y los modelos en la
+   carpeta "datos" (solo una vez, necesita internet).
+3. Pulsa "Nuevo mashup" y sigue los pasos.
+Mientras CubeMix está abierto se queda una ventana de Terminal detrás: no la cierres.
+Tus proyectos y los MP3 se guardan en datos/proyectos. Para llevarte CubeMix a otro
+sitio, mueve la carpeta entera.
+Necesita un Mac con chip Apple (M1 o más nuevo) y macOS 14 Sonoma o más nuevo.
+En Mac la IA va con el procesador: tarda más que con una gráfica NVIDIA.
+
+ENGLISH (beta)
+1. The first time: right-click CubeMix.command > Open > Open. (macOS warns because
+   CubeMix isn't signed by Apple.) After that, just double-click it.
+2. The first time, press "Prepare": it downloads the AI engine and the models into
+   the "datos" folder (only once, needs internet).
+3. Press "New mashup" and follow the steps.
+While CubeMix is open, a Terminal window stays behind it: don't close it.
+Your projects and MP3s are saved in datos/proyectos. To move CubeMix, move the
+whole folder.
+Needs a Mac with Apple silicon (M1 or newer) and macOS 14 Sonoma or newer.
+On a Mac the AI runs on the processor: it takes longer than with an NVIDIA card.
+
+CubeMix es software libre (GPL-3.0): ver LICENSE y THIRD_PARTY.md.
+CubeMix is free software (GPL-3.0): see LICENSE and THIRD_PARTY.md.

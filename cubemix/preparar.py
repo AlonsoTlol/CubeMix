@@ -3,12 +3,18 @@
 El zip de CubeMix es pequeño (Python + la ventana). Lo pesado se descarga aquí,
 una sola vez, dentro de ``datos/``:
 
-1. Mira si hay una gráfica NVIDIA (``nvidia-smi``).
-2. Instala torch con CUDA 12.8 (unos 2,5 GB) o sin CUDA (unos 200 MB), el resto
-   de librerías del motor con las versiones probadas (``requisitos/motor-fijado.txt``)
-   y ffmpeg (paquete imageio-ffmpeg, se copia a ``datos/motor/bin/ffmpeg.exe``),
-   todo en ``datos/motor``. Solo paquetes ya compilados (``--only-binary``): el
-   Python del zip no puede compilar nada.
+1. Mira si hay una gráfica NVIDIA (``nvidia-smi``). En Mac no hay: va por el procesador.
+2. Instala torch con CUDA 12.8 (unos 2,5 GB en Windows, más en Linux) o sin CUDA
+   (unos 200 MB; ``torch-mac.txt`` en Mac), el resto de librerías del motor con las
+   versiones probadas (``requisitos/motor-fijado.txt``) y ffmpeg (paquete
+   imageio-ffmpeg, se copia a ``datos/motor/bin/ffmpeg[.exe]``), todo en
+   ``datos/motor``. Solo paquetes ya compilados (``--only-binary``): el Python del
+   zip no puede compilar nada.
+
+   Fuera de Windows, audio-separator pide ``diffq``, que solo se publica sin
+   compilar. CubeMix no lo usa (solo hace falta para los modelos Demucs cuantizados
+   de audio-separator), así que audio-separator se instala aparte con ``--no-deps``:
+   sus demás dependencias ya están en ``motor-fijado.txt``.
 3. Descarga los modelos de IA en ``datos/modelos``: Whisper (large-v3 con
    NVIDIA, medium sin ella), BS-Roformer, Demucs y los alineadores de inglés y
    español. Los demás idiomas se descargan solos la primera vez que hagan falta.
@@ -29,10 +35,14 @@ import time
 from . import rutas
 
 SIN_VENTANA = subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0
-INDICE = {"cuda": "https://download.pytorch.org/whl/cu128", "cpu": "https://download.pytorch.org/whl/cpu"}
+INDICE = {"cuda": "https://download.pytorch.org/whl/cu128", "cpu": "https://download.pytorch.org/whl/cpu",
+          "mac": None}                     # en Mac, torch sale del índice normal (PyPI)
+APARTE = ("audio-separator", "diffq-fixed")   # fuera de Windows: ver arriba
 
 
 def hay_nvidia() -> str | None:
+    if rutas.SISTEMA == "mac":
+        return None
     exe = shutil.which("nvidia-smi")
     if not exe:
         return None
@@ -63,13 +73,36 @@ def _pip(args: list[str], emitir, ini: float, fin: float, total_aprox: int) -> N
 
 
 def _poner_ffmpeg(destino: str) -> None:
-    """Copia el ffmpeg de imageio-ffmpeg a ``datos/motor/bin/ffmpeg.exe`` (audio-separator lo busca por nombre)."""
+    """Copia el ffmpeg de imageio-ffmpeg a ``datos/motor/bin/ffmpeg[.exe]`` (audio-separator lo busca por nombre)."""
     hallados = sorted(glob.glob(os.path.join(destino, "imageio_ffmpeg", "binaries", "ffmpeg-*")))
     if not hallados:
         raise RuntimeError("No ha llegado ffmpeg (paquete imageio-ffmpeg).")
     bin_ = os.path.join(destino, "bin")
     os.makedirs(bin_, exist_ok=True)
-    shutil.copy2(hallados[-1], os.path.join(bin_, "ffmpeg.exe" if os.name == "nt" else "ffmpeg"))
+    final = os.path.join(bin_, "ffmpeg.exe" if os.name == "nt" else "ffmpeg")
+    shutil.copy2(hallados[-1], final)
+    if os.name != "nt":
+        os.chmod(final, 0o755)
+
+
+def _requisitos(req, destino: str) -> list[str]:
+    """Los argumentos de pip para las librerías del motor (menos torch)."""
+    fijado = req / "motor-fijado.txt"
+    if rutas.SISTEMA == "windows":
+        return ["-r", str(fijado)]
+    lineas = fijado.read_text(encoding="utf-8").splitlines()
+    sin = [l for l in lineas if l.split("==")[0].strip().lower() not in APARTE]
+    filtrado = os.path.join(destino, "motor-fijado-sin-diffq.txt")
+    with open(filtrado, "w", encoding="utf-8") as f:
+        f.write("\n".join(sin) + "\n")
+    return ["-r", filtrado]
+
+
+def _audio_separator(req) -> str:
+    for l in (req / "motor-fijado.txt").read_text(encoding="utf-8").splitlines():
+        if l.lower().startswith("audio-separator=="):
+            return l.strip()
+    raise RuntimeError("Falta audio-separator en motor-fijado.txt")
 
 
 def instalar(emitir, al_acabar=None) -> None:
@@ -78,16 +111,20 @@ def instalar(emitir, al_acabar=None) -> None:
     try:
         emitir({"evento": "paso", "id": "grafica", "texto": "Buscando la gráfica"})
         g = hay_nvidia()
-        modo = "cuda" if g else "cpu"
+        modo = "mac" if rutas.SISTEMA == "mac" else ("cuda" if g else "cpu")
         emitir({"evento": "aviso", "texto": f"Gráfica NVIDIA: {g}" if g else "Sin gráfica NVIDIA: modo procesador (más lento)"})
         req = rutas.RAIZ / "requisitos"
         destino = str(rutas.motor())
         emitir({"evento": "paso", "id": "librerias", "texto": "Descargando el motor de IA (puede tardar un rato)"})
         torch_req = [l.strip() for l in (req / f"torch-{modo}.txt").read_text(encoding="utf-8").splitlines()
                      if l.strip() and not l.startswith("#")]
-        _pip(["--target", destino, "--upgrade", "--only-binary", ":all:", "--extra-index-url", INDICE[modo], *torch_req,
-              "-r", str(req / "motor-fijado.txt"), "imageio-ffmpeg==0.8.2"],   # BS-Roformer va con torch: no hace falta onnxruntime-gpu
-             emitir, 0.02, 0.75, 110)
+        indice = ["--extra-index-url", INDICE[modo]] if INDICE[modo] else []
+        _pip(["--target", destino, "--upgrade", "--only-binary", ":all:", *indice, *torch_req,
+              *_requisitos(req, destino), "imageio-ffmpeg==0.8.2"],   # BS-Roformer va con torch: no hace falta onnxruntime-gpu
+             emitir, 0.02, 0.72, 110)
+        if rutas.SISTEMA != "windows":
+            _pip(["--target", destino, "--upgrade", "--only-binary", ":all:", "--no-deps", _audio_separator(req)],
+                 emitir, 0.72, 0.75, 2)
         _poner_ffmpeg(destino)
         emitir({"evento": "paso", "id": "modelos", "texto": "Descargando los modelos de IA"})
         p = subprocess.Popen([rutas.python_motor(), "-m", "cubemix.modelos"], stdout=subprocess.PIPE,

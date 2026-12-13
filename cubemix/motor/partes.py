@@ -16,6 +16,8 @@ import numpy as np
 SR = 22050
 
 TIPOS = ("intro", "suave", "media", "drop", "final")
+SALTO_MELODIA = 10.0     # dB entre los 2 compases de antes y los 2 de después
+MESETA = 0.9             # novedad del compás siguiente, relativa, para mover el corte a él
 
 
 def db_por_compas(x: np.ndarray, rejilla, c0: int, c1: int, sr: int = SR) -> np.ndarray:
@@ -51,11 +53,22 @@ def detectar(bateria, bajo, otros, rejilla, c0: int, c1: int, sr: int = SR, melo
         nov[i] = 0.5 * np.abs(a - b).sum() + 0.5 * np.abs(a2 - b2).sum()
     umbral = max(1.0, float(np.percentile(nov[1:], 80))) if n > 2 else 1.0
     picos = [i for i in range(1, n) if nov[i] >= umbral and nov[i] == nov[max(1, i - 2):i + 3].max()]
+    # La melodía principal que entra o sale de golpe (10 dB o más) siempre es un cambio de
+    # parte, aunque su novedad quede justo por debajo del umbral (con las cuatro pistas
+    # normalizadas pesa poco): sin esto, el mismo corte salía o no según el redondeo.
+    if X.shape[1] > 3:
+        m = X[:, 3]
+        salto = np.array([abs(m[max(0, i - 2):i].mean() - m[i:i + 2].mean()) if i else 0.0 for i in range(n)])
+        picos += [i for i in range(1, n) if salto[i] >= SALTO_MELODIA and salto[i] == salto[max(1, i - 2):i + 3].max()
+                  and i not in picos]
     cortes = [0]
     for i in sorted(picos, key=lambda i: -nov[i]):
         if all(abs(i - c) >= 4 for c in cortes) and n - i >= 2:
             cortes.append(i)
-    cortes = sorted(cortes) + [n]
+    # Si el compás de después cambia casi lo mismo, el cambio dura dos compases: el corte va
+    # al segundo, donde ya ha acabado (157-158 en Maths daba 156 o 160 según el redondeo).
+    cortes = [c + 1 if 0 < c < n - 2 and nov[c + 1] >= MESETA * nov[c] else c for c in cortes]
+    cortes = sorted(set(cortes)) + [n]
 
     d_mediana = float(np.median(D))
     partes = []

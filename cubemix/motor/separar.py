@@ -12,6 +12,8 @@
 from __future__ import annotations
 
 import logging
+import random
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -31,6 +33,13 @@ def dispositivo() -> str:
 def voz_roformer(entrada: Path, carpeta: Path) -> tuple[Path, Path]:
     """Devuelve (voz.wav, instrumental.wav)."""
     from audio_separator.separator import Separator
+
+    if sys.platform == "darwin":
+        # En Mac, audio-separator usaría la gráfica (MPS) y pide un torch más nuevo que el
+        # nuestro para ello: con el procesador va más lento, pero el resultado es el mismo.
+        import torch
+
+        torch.backends.mps.is_available = lambda: False
 
     carpeta.mkdir(parents=True, exist_ok=True)
     tmp = carpeta / "_roformer"
@@ -63,6 +72,10 @@ def pistas_demucs(entrada: Path, carpeta: Path, prefijo: str, x: np.ndarray | No
     w = torch.tensor(x)
     ref = w.mean(0)
     mu, sd = ref.mean(), ref.std()
+    # shifts mueve el audio un trozo al azar en cada pasada: con la semilla fija, analizar
+    # dos veces la misma canción da las mismas pistas (y las mismas partes)
+    random.seed(0)
+    torch.manual_seed(0)
     with torch.no_grad():
         o = apply_model(modelo, ((w - mu) / sd)[None], device=dev, shifts=2 if dev == "cuda" else 0,
                         overlap=0.25, progress=False)[0].cpu() * sd + mu

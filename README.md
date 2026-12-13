@@ -51,14 +51,20 @@ They come from making mashups by hand and from the [Song File Hub](https://songf
 
 ## Download
 
-1. Download `CubeMix-x.y.z-windows.zip` from [Releases](https://github.com/AlonsoTlol/CubeMix/releases).
-2. Extract it anywhere and open **CubeMix.exe**.
-3. The first time, press **Prepare**: it downloads the AI engine and models into the `datos` folder
-   (about 10 GB with an NVIDIA graphics card, about 6 GB without). Only once.
+Download the zip for your system from [Releases](https://github.com/AlonsoTlol/CubeMix/releases) and extract it anywhere:
 
-**Needs:** Windows 10 or 11 (64-bit), about 15 GB of free space and an internet connection the first time.
-An NVIDIA graphics card (6 GB or more) is recommended: a mashup takes about 2 minutes. Without one
-it works on the processor, but much slower.
+| System | Zip | Open |
+|---|---|---|
+| Windows 10 or 11 (64-bit) | `CubeMix-x.y.z-windows.zip` | **CubeMix.exe** |
+| Linux (64-bit, Ubuntu 22.04 or newer, or similar) | `CubeMix-x.y.z-linux.zip` | **CubeMix.sh** (it opens in your browser; `./CubeMix.sh --menu` adds it to your apps menu) |
+| Mac with Apple silicon (M1 or newer), macOS 14 or newer — **beta** | `CubeMix-x.y.z-mac.zip` | **CubeMix.command** (the first time: right-click > Open > Open, because it isn't signed by Apple) |
+
+The first time, press **Prepare**: it downloads the AI engine and models into the `datos` folder
+(about 10 GB with an NVIDIA graphics card, about 6 GB without). Only once.
+
+**Needs:** about 15 GB of free space and an internet connection the first time.
+An NVIDIA graphics card (6 GB or more, on Windows or Linux) is recommended: a mashup takes about 2 minutes.
+Without one (and on a Mac) it works on the processor, but much slower.
 
 ## How to use it
 
@@ -81,9 +87,12 @@ venv\Scripts\python -m pip install -r requisitos\motor-fijado.txt imageio-ffmpeg
 venv\Scripts\python -m cubemix
 ```
 
-(Without NVIDIA use `torch-cpu.txt` and `https://download.pytorch.org/whl/cpu`.)
-`python -m cubemix --navegador` opens it in your browser instead of its own window.
-`venv\Scripts\python empaquetar\hacer_zip.py` builds the Windows zip.
+(Without NVIDIA use `torch-cpu.txt` and `https://download.pytorch.org/whl/cpu`; on a Mac, `torch-mac.txt`
+from PyPI. Outside Windows, install `audio-separator` with `--no-deps` and leave out `diffq-fixed`: see
+`cubemix/preparar.py`.)
+`python -m cubemix --navegador` only starts the local server, to open it in a browser.
+`venv\Scripts\python empaquetar\hacer_zip.py` builds the Windows, Linux and Mac zips (all from Windows;
+needs `uv` in the venv: `venv\Scripts\python -m pip install uv`).
 
 | Folder | What's inside |
 |---|---|
@@ -92,7 +101,7 @@ venv\Scripts\python -m cubemix
 | `cubemix/motor/` | Audio, rhythm, harmony, parts, vocals, lyrics, placement, mixing and checks |
 | `cubemix/web/` | The interface (HTML, CSS and JavaScript) |
 | `cubemix/preparar.py`, `cubemix/modelos.py` | First-run download of the engine and the models |
-| `empaquetar/` | The launcher and the script that builds the zip |
+| `empaquetar/` | The launchers and READMEs for each system, and the script that builds the zips |
 
 ## License
 
@@ -151,14 +160,20 @@ escribes el ID de Newgrounds del nivel y el MP3 sale listo para cambiar la canci
 
 ## Descarga
 
-1. Descarga `CubeMix-x.y.z-windows.zip` de [Releases](https://github.com/AlonsoTlol/CubeMix/releases).
-2. Descomprímelo donde quieras y abre **CubeMix.exe**.
-3. La primera vez pulsa **Preparar**: descarga el motor de IA y los modelos en la carpeta `datos`
-   (unos 10 GB con gráfica NVIDIA, unos 6 GB sin ella). Solo una vez.
+Descarga el zip de tu sistema de [Releases](https://github.com/AlonsoTlol/CubeMix/releases) y descomprímelo donde quieras:
 
-**Necesita:** Windows 10 u 11 (64 bits), unos 15 GB libres e internet la primera vez.
-Se recomienda gráfica NVIDIA (6 GB o más): un mashup tarda unos 2 minutos. Sin ella
-va con el procesador, pero mucho más lento.
+| Sistema | Zip | Abre |
+|---|---|---|
+| Windows 10 u 11 (64 bits) | `CubeMix-x.y.z-windows.zip` | **CubeMix.exe** |
+| Linux (64 bits, Ubuntu 22.04 o más nuevo, o parecido) | `CubeMix-x.y.z-linux.zip` | **CubeMix.sh** (se abre en tu navegador; `./CubeMix.sh --menu` lo añade al menú de aplicaciones) |
+| Mac con chip Apple (M1 o más nuevo), macOS 14 o más nuevo — **beta** | `CubeMix-x.y.z-mac.zip` | **CubeMix.command** (la primera vez: clic derecho > Abrir > Abrir, porque no está firmado por Apple) |
+
+La primera vez pulsa **Preparar**: descarga el motor de IA y los modelos en la carpeta `datos`
+(unos 10 GB con gráfica NVIDIA, unos 6 GB sin ella). Solo una vez.
+
+**Necesita:** unos 15 GB libres e internet la primera vez.
+Se recomienda gráfica NVIDIA (6 GB o más, en Windows o Linux): un mashup tarda unos 2 minutos.
+Sin ella (y en Mac) va con el procesador, pero mucho más lento.
 
 ## Cómo se usa
 

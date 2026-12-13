@@ -7,14 +7,17 @@ CubeMix es GPL-3.0 (ver `LICENSE`). Usa estos proyectos, cada uno con su licenci
 
 | Project | License |
 |---|---|
-| [Python](https://www.python.org) 3.12 (runtime and standard library) | PSF License (`python/LICENSE.txt`) |
+| [Python](https://www.python.org) 3.12 (runtime and standard library) | PSF License (`python/LICENSE.txt` on Windows, `python/lib/python3.12/LICENSE.txt` on Linux and Mac) |
+| [python-build-standalone](https://github.com/astral-sh/python-build-standalone) (the Python of the Linux and Mac zips), with OpenSSL, SQLite, libffi, zlib, bzip2, xz, mpdecimal, ncurses and libedit | MPL-2.0 (build scripts); each library under its own license (Apache-2.0, public domain, MIT, BSD, zlib) |
 | [pywebview](https://github.com/r0x0r/pywebview) | BSD-3-Clause |
-| [pythonnet](https://github.com/pythonnet/pythonnet), clr_loader | MIT |
+| [pythonnet](https://github.com/pythonnet/pythonnet), clr_loader (Windows) | MIT |
+| [PyObjC](https://github.com/ronaldoussoren/pyobjc) (Mac) | MIT |
 | [bottle](https://bottlepy.org), proxy_tools, cffi, pycparser, typing_extensions | MIT / BSD / PSF |
 | [pip](https://pip.pypa.io) | MIT |
 | [Lilita One](https://fonts.google.com/specimen/Lilita+One) font by Juan Montoreano | SIL Open Font License 1.1 (`cubemix/web/fuentes/OFL-LilitaOne.txt`) |
 
-The window uses Microsoft Edge WebView2, which comes with Windows (not distributed by CubeMix).
+The window uses Microsoft Edge WebView2, which comes with Windows, and WebKit on a Mac (not distributed by
+CubeMix). On Linux CubeMix opens in your own browser.
 
 ## Downloaded on first run / Se descargan la primera vez ("Preparar")
 

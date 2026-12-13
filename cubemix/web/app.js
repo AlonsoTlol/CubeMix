@@ -268,7 +268,7 @@ const App = {
     $$("[data-elegir]").forEach(b => b.onclick = async () => {
       const r = await api("elegir_archivo");
       if (r.ruta) { $("#" + b.dataset.elegir).value = r.ruta; this.alCambiarRuta(b.dataset.elegir); }
-      else if (r.motivo === "sin_ventana") aviso(t("elige_ruta"));
+      else if (r.motivo === "sin_ventana") this.subirArchivo(b.dataset.elegir);
     });
     ["gd-ruta", "letra-ruta"].forEach(id => $("#" + id).addEventListener("change", () => this.alCambiarRuta(id)));
     $("#letra-titulo").addEventListener("change", () => { this.nombreAuto(); this.mirarSFH(); });
@@ -332,6 +332,27 @@ const App = {
       this.nombreAuto(); this.mirarSFH();
     } catch (e) { $("#ficha-gd").innerHTML = `<span class="chip mal">${t("ng_mal")}</span>`; }
     this.validar();
+  },
+
+  /** En el navegador (Linux, o Mac sin ventana propia) no hay ruta: se manda la canción a CubeMix. */
+  subirArchivo(id) {
+    const inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = "audio/*,.mp3,.ogg,.wav,.flac,.m4a,.opus,.aac";
+    inp.onchange = async () => {
+      const f = inp.files[0];
+      if (!f) return;
+      aviso(t("subiendo"));
+      try {
+        const r = await fetch("/subir?nombre=" + encodeURIComponent(f.name),
+          { method: "POST", headers: { "X-CubeMix": CLAVE }, body: f });
+        const j = await r.json();
+        if (!r.ok || !j.ruta) throw new Error(j.error || r.status);
+        $("#" + id).value = j.ruta;
+        this.alCambiarRuta(id);
+      } catch (e) { aviso(t("subida_mal"), true); }
+    };
+    inp.click();
   },
 
   alCambiarRuta(id) {

@@ -1,0 +1,4 @@
+
+# lanzadores de Linux y Mac: siempre con saltos de línea de Unix
+*.sh text eol=lf
+*.command text eol=lf
