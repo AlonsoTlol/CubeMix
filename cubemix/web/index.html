@@ -17,6 +17,7 @@
     <img class="mini-logo" src="logo.svg" alt="" data-ir="inicio">
     <div class="marca" data-ir="inicio">CubeMix</div>
     <div class="hueco"></div>
+    <button class="boton peque verde latido oculto" id="b-actualizar"><span class="ico">⬆</span><span id="b-actualizar-t"></span></button>
     <span id="chip-motor" class="chip"><span class="punto"></span><span data-t="motor_mirando">Mirando el motor…</span></span>
     <button class="boton peque gris" id="b-idioma">EN</button>
   </header>
@@ -201,6 +202,24 @@
       </div>
     </section>
   </main>
+</div>
+
+<!-- ============================================================ ACTUALIZAR -->
+<div id="velo-act" class="velo oculto">
+  <div class="panel ventana-act">
+    <div class="titulo cian" id="act-titulo"></div>
+    <h3 data-t="act_novedades">Novedades</h3>
+    <div class="act-notas" id="act-notas"></div>
+    <p class="sub" id="act-texto"></p>
+    <div id="act-progreso" class="oculto">
+      <div class="pista-salto" id="act-pista"><div class="linea"><div class="lleno"></div></div><div class="rueda"><div class="vinilo"></div></div></div>
+      <div class="porcentaje titulo" id="act-porc">0%</div>
+    </div>
+    <div class="fila act-botones" id="act-botones">
+      <button class="boton amarillo" id="b-act-si"><span class="ico">⬆</span><span id="b-act-si-t"></span></button>
+      <button class="boton gris" id="b-act-no"><span data-t="act_no">Más tarde</span></button>
+    </div>
+  </div>
 </div>
 
 <div id="avisos"></div>

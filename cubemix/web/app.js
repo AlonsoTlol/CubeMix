@@ -55,7 +55,10 @@ const App = {
     const q = new URLSearchParams(location.search);
     if (q.get("abrir")) setTimeout(() => this.abrirProyecto(q.get("abrir")).then(() => { if (q.has("resultado")) this.mostrarResultado(); }), 300);
     // al abrir, el motor se revisa unos segundos ("comprobar"): eso no es un trabajo que enseñar
-    api("estado").then(e => { this.ventana = e.ventana; if (e.motor) this.estadoMotor(e.motor); if (e.ocupado && e.trabajo && e.trabajo.accion !== "comprobar") this.mostrarProgreso(e.trabajo.accion); if (e.preparando) { this.irA("preparar"); $("#b-preparar").disabled = true; } });
+    api("estado").then(e => { this.ventana = e.ventana; if (e.motor) this.estadoMotor(e.motor); if (e.ocupado && e.trabajo && e.trabajo.accion !== "comprobar") this.mostrarProgreso(e.trabajo.accion); if (e.preparando) { this.irA("preparar"); $("#b-preparar").disabled = true; }
+      if (e.actualizacion) this.hayActualizacion(e.actualizacion);
+      if (e.actualizando) this.mostrarDescarga();
+      if (e.actualizada) this.avisoActualizada(e.actualizada); });
     let ci = 0;
     setInterval(() => { const c = t("consejos"); const el = $("#consejo"); el.style.opacity = 0; setTimeout(() => { el.innerHTML = "💡 " + c[ci++ % c.length]; el.style.opacity = 1; }, 400); }, 7000);
     $("#consejo").innerHTML = "💡 " + t("consejos")[0];
@@ -81,6 +84,8 @@ const App = {
 
   evento(ev) {
     if (ev.evento === "motor") return this.estadoMotor(ev);
+    if (ev.evento === "actualizacion") return this.hayActualizacion(ev);
+    if (ev.evento === "actualizando") return this.eventoActualizando(ev);
     const trabajo = ev.trabajo;
     if (trabajo === "comprobar") return;
     if (trabajo === "preparar") return this.eventoPreparar(ev);
@@ -144,7 +149,11 @@ const App = {
     this.motor = m;
     const chip = $("#chip-motor");
     chip.className = "chip " + (m.instalado ? (m.cuda ? "ok" : "aviso") : "mal");
-    chip.innerHTML = `<span class="punto"></span>${escapar(m.instalado ? (m.cuda ? `${t("motor_listo")} · ${m.grafica}` : t("motor_cpu")) : t("motor_falta"))}`;
+    chip.innerHTML = `<span class="punto"></span>${escapar(m.instalado ? (m.cuda ? `${t("motor_listo")} · ${m.grafica}` : t("motor_cpu")) : t(m.actualizar ? "motor_actualizar" : "motor_falta"))}`;
+    // tras una actualización que cambia las librerías, "Preparar" dice que es para actualizar
+    const pt = $("#p-preparar .titulo"), px = $("#p-preparar p[data-t]");
+    pt.dataset.t = m.actualizar ? "prep_titulo_act" : "prep_titulo"; pt.innerHTML = t(pt.dataset.t);
+    px.dataset.t = m.actualizar ? "prep_texto_act" : "prep_texto"; px.innerHTML = t(px.dataset.t);
     if (!m.instalado && this.pantalla === "inicio") this.irA("preparar");
   },
 
@@ -155,6 +164,57 @@ const App = {
     if (ev.evento === "aviso") $("#prep-grafica").textContent = ev.texto;
     if (ev.evento === "error") { aviso(ev.texto, true); $("#b-preparar").disabled = false; }
     if (ev.evento === "fin") { Confeti.lanzar(); this.barra("prep", 1); setTimeout(() => this.irA("inicio"), 1500); }
+  },
+
+  // ------------------------------------------------------------------ actualizaciones
+  hayActualizacion(a) {
+    this.act = a;
+    $("#b-actualizar-t").textContent = t("act_boton", { v: a.version });
+    $("#b-actualizar").classList.remove("oculto");
+  },
+
+  abrirActualizacion() {
+    const a = this.act;
+    if (!a) return;
+    $("#act-titulo").textContent = "CubeMix " + a.version;
+    // las notas de GitHub vienen en Markdown: se enseñan como texto, sin almohadillas ni asteriscos
+    $("#act-notas").textContent = (a.notas || "").replace(/^#+\s*/gm, "").replace(/\*\*|__/g, "").trim() || t("act_sin_notas");
+    $("#act-texto").textContent = a.instalable ? t("act_texto", { mb: a.megas }) : t("act_texto_web");
+    $("#b-act-si-t").textContent = a.instalable ? t("act_si") : t("act_web");
+    $("#act-progreso").classList.add("oculto");
+    $("#act-botones").classList.remove("oculto");
+    $("#velo-act").classList.remove("oculto");
+  },
+
+  async actualizarYa() {
+    $("#b-act-si").disabled = true;
+    const r = await api("actualizar").catch(e => ({ ok: false, error: e.message }));
+    $("#b-act-si").disabled = false;
+    if (!r.ok) return aviso(r.error, true);
+    if (r.pagina) return $("#velo-act").classList.add("oculto");
+    this.mostrarDescarga();
+  },
+
+  mostrarDescarga() {
+    this.abrirActualizacion();
+    $("#act-texto").textContent = t("act_bajando");
+    $("#act-botones").classList.add("oculto");
+    $("#act-progreso").classList.remove("oculto");
+  },
+
+  eventoActualizando(ev) {
+    if (ev.error) {
+      aviso(t("act_mal") + ": " + ev.error, true);
+      return this.abrirActualizacion();
+    }
+    if ($("#velo-act").classList.contains("oculto") || $("#act-progreso").classList.contains("oculto")) this.mostrarDescarga();
+    this.barra("act", ev.valor || 0);
+    if (ev.reiniciando) $("#act-texto").textContent = t(this.ventana ? "act_reiniciando" : "act_reiniciando_web");
+  },
+
+  avisoActualizada(r) {
+    if (r.hecha) { aviso(t("act_hecha", { v: r.hecha })); Confeti.lanzar(); }
+    else if (r.error) aviso(t("act_mal") + ": " + r.error, true);
   },
 
   // ------------------------------------------------------------------ inicio
@@ -245,6 +305,7 @@ const App = {
       $("#b-idioma").textContent = IDIOMA === "es" ? "EN" : "ES";
       aplicarTextos();
       if (this.motor) this.estadoMotor(this.motor);
+      if (this.act) this.hayActualizacion(this.act);
       if (this.pantalla === "inicio") this.cargarProyectos();
       if (this.pantalla === "nuevo" && this.ultimoSFH) this.pintarSFH(this.ultimoSFH);
       if (this.pantalla === "resultado") this.mostrarResultado(true);
@@ -252,6 +313,9 @@ const App = {
     };
     $("#b-idioma").textContent = IDIOMA === "es" ? "EN" : "ES";
     $("#b-nuevo").onclick = () => { this.limpiarNuevo(); this.irA("nuevo"); };
+    $("#b-actualizar").onclick = () => this.abrirActualizacion();
+    $("#b-act-si").onclick = () => this.actualizarYa();
+    $("#b-act-no").onclick = () => $("#velo-act").classList.add("oculto");
     $("#b-preparar").onclick = async () => { $("#b-preparar").disabled = true; const r = await api("preparar"); if (!r.ok) { aviso(r.error, true); $("#b-preparar").disabled = false; } };
     $$("#tabs-gd button").forEach(b => b.onclick = () => {
       $$("#tabs-gd button").forEach(x => x.classList.toggle("on", x === b));

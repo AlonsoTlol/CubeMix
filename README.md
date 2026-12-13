@@ -66,6 +66,11 @@ The first time, press **Prepare**: it downloads the AI engine and models into th
 An NVIDIA graphics card (6 GB or more, on Windows or Linux) is recommended: a mashup takes about 2 minutes.
 Without one (and on a Mac) it works on the processor, but much slower.
 
+**Updates:** when a new version comes out, CubeMix shows a green **Version x.y.z!** button at the top.
+It downloads the new zip, swaps the program files and reopens by itself; your mashups, the engine and the
+models (everything in `datos`) are never touched. To know about it, CubeMix only asks GitHub which version is
+the latest (no data about you is sent). Set the environment variable `CUBEMIX_SIN_ACTUALIZACIONES=1` to turn it off.
+
 ## How to use it
 
 1. **New mashup**: choose the base song (or, for Geometry Dash, type the level's Newgrounds ID),
@@ -94,6 +99,11 @@ from PyPI. Outside Windows, install `audio-separator` with `--no-deps` and leave
 `venv\Scripts\python empaquetar\hacer_zip.py` builds the Windows, Linux and Mac zips (all from Windows;
 needs `uv` in the venv: `venv\Scripts\python -m pip install uv`).
 
+To publish an update: raise `__version__` in `cubemix/__init__.py`, build the zips and create a GitHub release
+with the tag `vX.Y.Z` and the three zips (their names must end in `-windows.zip`, `-linux.zip` and `-mac.zip`).
+The release text is shown as "What's new". If `requisitos/` changes, CubeMix asks to press **Prepare** again
+after updating (see `cubemix/actualizar.py` and `preparar.motor_al_dia`).
+
 | Folder | What's inside |
 |---|---|
 | `cubemix/app.py` | The window (pywebview) and the local server that talks to the page |
@@ -101,6 +111,7 @@ needs `uv` in the venv: `venv\Scripts\python -m pip install uv`).
 | `cubemix/motor/` | Audio, rhythm, harmony, parts, vocals, lyrics, placement, mixing and checks |
 | `cubemix/web/` | The interface (HTML, CSS and JavaScript) |
 | `cubemix/preparar.py`, `cubemix/modelos.py` | First-run download of the engine and the models |
+| `cubemix/actualizar.py` | The update button: checks GitHub Releases, downloads and installs the new version |
 | `empaquetar/` | The launchers and READMEs for each system, and the script that builds the zips |
 
 ## License
@@ -174,6 +185,11 @@ La primera vez pulsa **Preparar**: descarga el motor de IA y los modelos en la c
 **Necesita:** unos 15 GB libres e internet la primera vez.
 Se recomienda gráfica NVIDIA (6 GB o más, en Windows o Linux): un mashup tarda unos 2 minutos.
 Sin ella (y en Mac) va con el procesador, pero mucho más lento.
+
+**Actualizaciones:** cuando sale una versión nueva, arriba aparece un botón verde **¡Versión x.y.z!**.
+Descarga el zip nuevo, cambia los archivos del programa y se vuelve a abrir solo; tus mashups, el motor y los
+modelos (todo lo de `datos`) no se tocan. Para saberlo, CubeMix solo pregunta a GitHub cuál es la última versión
+(no se envía ningún dato tuyo). Con la variable de entorno `CUBEMIX_SIN_ACTUALIZACIONES=1` se apaga.
 
 ## Cómo se usa
 

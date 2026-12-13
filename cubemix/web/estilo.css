@@ -344,4 +344,15 @@ audio { width: 100%; filter: hue-rotate(200deg) saturate(1.4); margin: 10px 0; }
 @keyframes toast { from { opacity: 0; transform: translateX(60px) scale(.9); } }
 #confeti { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
 .oculto { display: none !important; }
+
+/* ------------------------------------------------------------------ actualizar */
+.boton.verde { --c1: #d2ffb0; --c2: #2fb83a; --brillo: rgba(125, 255, 90, .5); }
+.velo { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(8, 4, 26, .72); backdrop-filter: blur(4px); }
+.ventana-act { width: min(640px, 92vw); text-align: center; animation: toast .4s cubic-bezier(.2, 1.5, .4, 1); }
+.ventana-act h3 { margin: 10px 0 6px; text-align: left; }
+.act-notas { text-align: left; white-space: pre-wrap; max-height: 230px; overflow: auto; font-size: 14px; line-height: 1.45; color: var(--suave);
+  background: rgba(0, 0, 0, .25); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; }
+.ventana-act .pista-salto { margin-top: 0; }
+.ventana-act .porcentaje { font-size: 44px; }
+.act-botones { justify-content: center; }
 .cargando::after { content: " ⏳"; }

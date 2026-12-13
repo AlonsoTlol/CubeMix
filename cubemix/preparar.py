@@ -25,6 +25,7 @@ Si se corta, se puede repetir: pip y las descargas siguen donde iban.
 from __future__ import annotations
 
 import glob
+import hashlib
 import os
 import re
 import shutil
@@ -38,6 +39,42 @@ SIN_VENTANA = subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WIND
 INDICE = {"cuda": "https://download.pytorch.org/whl/cu128", "cpu": "https://download.pytorch.org/whl/cpu",
           "mac": None}                     # en Mac, torch sale del índice normal (PyPI)
 APARTE = ("audio-separator", "diffq-fixed")   # fuera de Windows: ver arriba
+MARCA = "cubemix-requisitos.txt"           # en datos/motor: huella de los requisitos instalados
+
+
+def huella(modo: str) -> str:
+    """Huella de los requisitos del motor para ``modo`` (sin comentarios ni líneas vacías)."""
+    req = rutas.RAIZ / "requisitos"
+    lineas = []
+    for f in ("motor-fijado.txt", f"torch-{modo}.txt"):
+        lineas += [l.strip() for l in (req / f).read_text(encoding="utf-8").splitlines()
+                   if l.strip() and not l.strip().startswith("#")]
+    return hashlib.sha256("\n".join(lineas).encode()).hexdigest()
+
+
+def motor_al_dia() -> bool:
+    """¿Las librerías de ``datos/motor`` son las que pide esta versión de CubeMix?
+
+    "Preparar" deja en ``datos/motor`` la huella de los requisitos con los que instaló.
+    Si una actualización los cambia, la huella ya no coincide y hay que preparar otra
+    vez (pip solo baja lo que haga falta de su caché o de internet). Un motor instalado
+    antes de que existiera la huella (0.1.0) se da por bueno. En la copia de desarrollo
+    las librerías van en el venv y aquí no hay nada que mirar.
+    """
+    m = rutas.motor()
+    torch = sorted(m.glob("torch-*.dist-info"))
+    if not torch:
+        return True
+    modo = "mac" if rutas.SISTEMA == "mac" else ("cuda" if "+cu" in torch[0].name else "cpu")
+    try:
+        actual = huella(modo)
+    except OSError:
+        return True
+    p = m / MARCA
+    if not p.exists():
+        p.write_text(actual, encoding="utf-8")
+        return True
+    return p.read_text(encoding="utf-8").strip() == actual
 
 
 def hay_nvidia() -> str | None:
@@ -126,6 +163,7 @@ def instalar(emitir, al_acabar=None) -> None:
             _pip(["--target", destino, "--upgrade", "--only-binary", ":all:", "--no-deps", _audio_separator(req)],
                  emitir, 0.72, 0.75, 2)
         _poner_ffmpeg(destino)
+        (rutas.motor() / MARCA).write_text(huella(modo), encoding="utf-8")
         emitir({"evento": "paso", "id": "modelos", "texto": "Descargando los modelos de IA"})
         p = subprocess.Popen([rutas.python_motor(), "-m", "cubemix.modelos"], stdout=subprocess.PIPE,
                              stderr=open(log, "a", encoding="utf-8"), text=True, encoding="utf-8",

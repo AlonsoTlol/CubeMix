@@ -13,6 +13,7 @@ habla con este proceso por HTTP en ``127.0.0.1`` (solo tu PC):
 * ``GET  /p/<id>/...``     audio del proyecto para la línea de tiempo
 
 El trabajo pesado (IA) lo hace ``cubemix.trabajador`` en otro proceso sin ventana.
+Al abrir, se mira en segundo plano si hay una versión nueva (``cubemix.actualizar``).
 
     python -m cubemix              abre CubeMix
     python -m cubemix --navegador  solo el servidor (para probar en un navegador)
@@ -35,7 +36,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import NOMBRE, REPO, __version__, proyecto, red, rutas
+from . import NOMBRE, REPO, __version__, actualizar, proyecto, red, rutas
 
 mimetypes.add_type("font/ttf", ".ttf")
 mimetypes.add_type("text/javascript", ".js")
@@ -69,6 +70,8 @@ class Motor:
         with self.bloqueo:
             if self.ocupado():
                 return {"ok": False, "error": "El motor ya está trabajando"}
+            if ACTUALIZANDO.is_set():
+                return {"ok": False, "error": "CubeMix se está actualizando"}
             log = open(rutas.carpeta("registros") / f"{time.strftime('%Y%m%d-%H%M%S')}-{accion}.log", "w", encoding="utf-8")
             self.trabajo = {"accion": accion, "proyecto": args[0] if args else None, "inicio": time.time()}
             self.proc = subprocess.Popen([rutas.python_motor(), "-m", "cubemix.trabajador", accion, *args],
@@ -111,18 +114,31 @@ VENTANA = None
 # --------------------------------------------------------------------------- API
 
 PREPARANDO = threading.Event()     # "Preparar" no usa el proceso del motor: va en un hilo
+ACTUALIZANDO = threading.Event()   # descargando una versión nueva
+CERRAR = threading.Event()         # CubeMix tiene que cerrarse (para actualizarse)
+ACTUALIZACION: dict | None = None  # la versión nueva publicada, si la hay (actualizar.buscar)
+ACTUALIZADA: dict | None = None    # resultado de la última actualización, para avisar una vez
+ARGUMENTOS: list[str] = []         # con los que se abrió CubeMix (para volver a abrirlo igual)
 
 
 def api_estado(_):
-    return {"version": __version__, "nombre": NOMBRE, "repo": REPO, "motor": MOTOR.estado_motor,
-            "ocupado": MOTOR.ocupado(), "trabajo": MOTOR.trabajo, "ultimo": MOTOR.ultimo,
-            "ventana": VENTANA is not None, "preparando": PREPARANDO.is_set()}
+    global ACTUALIZADA
+    r = {"version": __version__, "nombre": NOMBRE, "repo": REPO, "motor": MOTOR.estado_motor,
+         "ocupado": MOTOR.ocupado(), "trabajo": MOTOR.trabajo, "ultimo": MOTOR.ultimo,
+         "ventana": VENTANA is not None, "preparando": PREPARANDO.is_set(),
+         "actualizacion": ACTUALIZACION, "actualizando": ACTUALIZANDO.is_set(), "actualizada": ACTUALIZADA}
+    ACTUALIZADA = None
+    return r
 
 
 def comprobar_motor():
+    from . import preparar
+
     def guardar(ev):
         MOTOR.estado_motor = ({"instalado": True, **ev.get("resultado", {})} if ev.get("ok")
                               else {"instalado": False, "error": ev.get("texto")})
+        if ev.get("ok") and not preparar.motor_al_dia():       # una actualización pide otras librerías
+            MOTOR.estado_motor = {"instalado": False, "actualizar": True}
         MOTOR.emitir({"evento": "motor", **MOTOR.estado_motor})
     MOTOR.lanzar("comprobar", al_acabar=guardar)
 
@@ -144,6 +160,66 @@ def api_preparar(_):
 
     threading.Thread(target=preparar.instalar, args=(emitir, al_acabar), daemon=True).start()
     return {"ok": True}
+
+
+def buscar_actualizacion() -> None:
+    """Pregunta a GitHub si hay versión nueva (en un hilo, al abrir). Sin internet no pasa nada."""
+    global ACTUALIZACION
+    try:
+        ACTUALIZACION = actualizar.buscar()
+    except Exception as e:
+        print(f"No he podido mirar si hay actualizaciones: {e}", flush=True)
+        return
+    if ACTUALIZACION:
+        MOTOR.emitir({"evento": "actualizacion", **ACTUALIZACION})
+
+
+def api_actualizar(_):
+    """El botón «Actualizar ahora»: descarga la versión nueva, la instala y vuelve a abrir CubeMix.
+
+    Si esta copia no puede actualizarse sola (la de desarrollo, o no hay zip para este
+    sistema), abre la página de la versión en el navegador.
+    """
+    a = ACTUALIZACION
+    if not a:
+        return {"ok": False, "error": "No hay ninguna versión nueva"}
+    if not a.get("instalable"):
+        import webbrowser
+
+        webbrowser.open(a["pagina"])
+        return {"ok": True, "pagina": True}
+    trabajando = MOTOR.ocupado() and (MOTOR.trabajo or {}).get("accion") != "comprobar"
+    if trabajando or PREPARANDO.is_set():
+        return {"ok": False, "error": "El motor está trabajando: espera a que acabe"}
+    if ACTUALIZANDO.is_set():
+        return {"ok": False, "error": "Ya se está actualizando"}
+    ACTUALIZANDO.set()
+    threading.Thread(target=_actualizar, args=(a,), daemon=True).start()
+    return {"ok": True}
+
+
+def _actualizar(a: dict) -> None:
+    def progreso(v: float) -> None:
+        MOTOR.emitir({"evento": "actualizando", "valor": round(v, 3)})
+
+    try:
+        nueva = actualizar.descargar(a, progreso)
+        for _ in range(120):                 # la comprobación del motor al abrir dura unos segundos
+            if not MOTOR.ocupado():
+                break
+            time.sleep(0.5)
+        else:
+            raise RuntimeError("El motor no ha terminado")
+        actualizar.lanzar_ayudante(nueva, ARGUMENTOS)
+    except Exception as e:
+        ACTUALIZANDO.clear()
+        MOTOR.emitir({"evento": "actualizando", "error": str(e)})
+        return
+    MOTOR.emitir({"evento": "actualizando", "valor": 1, "reiniciando": True})
+    time.sleep(1.5)                          # que la página llegue a enseñarlo
+    CERRAR.set()
+    if VENTANA is not None:
+        VENTANA.destroy()
 
 
 def api_elegir_archivo(d):
@@ -399,20 +475,28 @@ def servidor(puerto: int = 0, clave: str | None = None) -> tuple[ThreadingHTTPSe
 
 
 def main(argv: list[str] | None = None) -> int:
+    global ACTUALIZADA, ARGUMENTOS
     argv = sys.argv[1:] if argv is None else argv
+    ARGUMENTOS = list(argv)
     puerto = int(argv[argv.index("--puerto") + 1]) if "--puerto" in argv else 0
     clave = argv[argv.index("--clave") + 1] if "--clave" in argv else None   # solo para pruebas
     if "--modelos" in argv:                                                 # pruebas: modelos ya descargados
         os.environ["CUBEMIX_MODELOS"] = argv[argv.index("--modelos") + 1]
     srv, url = servidor(puerto, clave)
     comprobar_motor()
+    ACTUALIZADA = actualizar.resultado_anterior()
+    threading.Thread(target=actualizar.limpiar, daemon=True).start()
+    threading.Thread(target=buscar_actualizacion, daemon=True).start()
     if "--navegador" in argv:        # pruebas: solo el servidor, sin abrir nada
         print(url, flush=True)
         try:
-            while True:
-                time.sleep(3600)
+            while not CERRAR.wait(1):
+                pass
         except KeyboardInterrupt:
-            return 0
+            pass
+        MOTOR.cancelar()
+        srv.shutdown()
+        return 0
     if rutas.SISTEMA == "linux" or not _ventana(url, "--oculto" in argv):
         _en_navegador(url)
     MOTOR.cancelar()
@@ -457,7 +541,7 @@ def _en_navegador(url: str) -> None:
     _abrir_navegador(url)
     sola, espera = 0.0, 0.0
     try:
-        while True:
+        while not CERRAR.is_set():
             time.sleep(1)
             if not MOTOR.pagina_vista:
                 espera += 1

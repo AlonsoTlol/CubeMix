@@ -7,7 +7,9 @@ de la canción.
 from __future__ import annotations
 
 import json
+import os
 import re
+import ssl
 import time
 import unicodedata
 import urllib.parse
@@ -20,6 +22,21 @@ AGENTE = f"CubeMix/{__version__}"
 SFH_URL = "https://api.songfilehub.com/v2/songs"
 
 
+def contexto_ssl() -> ssl.SSLContext:
+    """Certificados para HTTPS. Windows usa los suyos; al Python de Linux y Mac
+    (python-build-standalone) se le añaden los de certifi que trae pip, porque no
+    siempre encuentra los del sistema."""
+    ctx = ssl.create_default_context()
+    if os.name != "nt":
+        try:
+            from pip._vendor import certifi
+
+            ctx.load_verify_locations(certifi.where())
+        except Exception:
+            pass
+    return ctx
+
+
 def _pedir(url: str, datos: bytes | None = None, agente: str | None = AGENTE, tiempo: float = 60) -> bytes:
     cab = {"Accept": "*/*"}
     if agente is not None:
@@ -28,7 +45,8 @@ def _pedir(url: str, datos: bytes | None = None, agente: str | None = AGENTE, ti
         cab["User-Agent"] = ""
     if datos is not None:
         cab["Content-Type"] = "application/x-www-form-urlencoded"
-    with urllib.request.urlopen(urllib.request.Request(url, data=datos, headers=cab), timeout=tiempo) as r:
+    with urllib.request.urlopen(urllib.request.Request(url, data=datos, headers=cab), timeout=tiempo,
+                                context=contexto_ssl()) as r:
         return r.read()
 
 
@@ -70,7 +88,7 @@ def descargar_newgrounds(id_cancion: int, progreso=None) -> tuple[Path, dict]:
         return destino, info
     req = urllib.request.Request(info["url"], headers={"User-Agent": AGENTE})
     tmp = destino.with_suffix(destino.suffix + ".parcial")
-    with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as f:
+    with urllib.request.urlopen(req, timeout=120, context=contexto_ssl()) as r, open(tmp, "wb") as f:
         total = int(r.headers.get("Content-Length") or 0)
         hecho = 0
         while True:
