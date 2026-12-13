@@ -2,21 +2,25 @@ CubeMix - junta la voz de una canción con la música de otra / put the vocals o
 https://github.com/AlonsoTlol/CubeMix
 
 ESPAÑOL
-1. Abre CubeMix.exe.
+1. Abre CubeMix.exe. Si Windows dice "Windows protegió su PC", pulsa "Más
+   información" y "Ejecutar de todas formas" (CubeMix no está firmado).
 2. La primera vez pulsa "Preparar": descarga el motor de IA y los modelos en la
    carpeta "datos" (solo una vez, necesita internet).
 3. Pulsa "Nuevo mashup" y sigue los pasos.
 Tus proyectos y los MP3 se guardan en datos\proyectos. Para llevarte CubeMix a otro
 sitio, mueve la carpeta entera.
+Cuando salga una versión nueva, arriba aparece un botón verde para actualizar.
 Necesita Windows 10 u 11 de 64 bits. Se recomienda gráfica NVIDIA.
 
 ENGLISH
-1. Open CubeMix.exe.
+1. Open CubeMix.exe. If Windows says "Windows protected your PC", click "More
+   info" and "Run anyway" (CubeMix isn't signed).
 2. The first time, press "Prepare": it downloads the AI engine and the models into
    the "datos" folder (only once, needs internet).
 3. Press "New mashup" and follow the steps.
 Your projects and MP3s are saved in datos\proyectos. To move CubeMix, move the
 whole folder.
+When a new version comes out, a green button to update appears at the top.
 Needs 64-bit Windows 10 or 11. An NVIDIA graphics card is recommended.
 
 CubeMix es software libre (GPL-3.0): ver LICENSE y THIRD_PARTY.md.

@@ -3,11 +3,14 @@ https://github.com/AlonsoTlol/CubeMix
 
 ESPAÑOL (versión beta)
 1. La primera vez: clic derecho en CubeMix.command > Abrir > Abrir. (macOS avisa
-   porque CubeMix no está firmado por Apple.) Las demás veces, doble clic.
+   porque CubeMix no está firmado por Apple.) En macOS 15 o más nuevo, si no te
+   deja: Ajustes del Sistema > Privacidad y seguridad > "Abrir igualmente".
+   Las demás veces, doble clic.
 2. La primera vez pulsa "Preparar": descarga el motor de IA y los modelos en la
    carpeta "datos" (solo una vez, necesita internet).
 3. Pulsa "Nuevo mashup" y sigue los pasos.
 Mientras CubeMix está abierto se queda una ventana de Terminal detrás: no la cierres.
+Cuando salga una versión nueva, arriba aparece un botón verde para actualizar.
 Tus proyectos y los MP3 se guardan en datos/proyectos. Para llevarte CubeMix a otro
 sitio, mueve la carpeta entera.
 Necesita un Mac con chip Apple (M1 o más nuevo) y macOS 14 Sonoma o más nuevo.
@@ -15,11 +18,14 @@ En Mac la IA va con el procesador: tarda más que con una gráfica NVIDIA.
 
 ENGLISH (beta)
 1. The first time: right-click CubeMix.command > Open > Open. (macOS warns because
-   CubeMix isn't signed by Apple.) After that, just double-click it.
+   CubeMix isn't signed by Apple.) On macOS 15 or newer, if it won't let you:
+   System Settings > Privacy & Security > "Open Anyway". After that, just
+   double-click it.
 2. The first time, press "Prepare": it downloads the AI engine and the models into
    the "datos" folder (only once, needs internet).
 3. Press "New mashup" and follow the steps.
 While CubeMix is open, a Terminal window stays behind it: don't close it.
+When a new version comes out, a green button to update appears at the top.
 Your projects and MP3s are saved in datos/proyectos. To move CubeMix, move the
 whole folder.
 Needs a Mac with Apple silicon (M1 or newer) and macOS 14 Sonoma or newer.

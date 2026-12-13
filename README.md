@@ -55,9 +55,9 @@ Download the zip for your system from [Releases](https://github.com/AlonsoTlol/C
 
 | System | Zip | Open |
 |---|---|---|
-| Windows 10 or 11 (64-bit) | `CubeMix-x.y.z-windows.zip` | **CubeMix.exe** |
+| Windows 10 or 11 (64-bit) | `CubeMix-x.y.z-windows.zip` | **CubeMix.exe** (if Windows says "Windows protected your PC": More info > Run anyway, because it isn't signed) |
 | Linux (64-bit, Ubuntu 22.04 or newer, or similar) | `CubeMix-x.y.z-linux.zip` | **CubeMix.sh** (it opens in your browser; `./CubeMix.sh --menu` adds it to your apps menu) |
-| Mac with Apple silicon (M1 or newer), macOS 14 or newer — **beta** | `CubeMix-x.y.z-mac.zip` | **CubeMix.command** (the first time: right-click > Open > Open, because it isn't signed by Apple) |
+| Mac with Apple silicon (M1 or newer), macOS 14 or newer — **beta** | `CubeMix-x.y.z-mac.zip` | **CubeMix.command** (the first time: right-click > Open > Open, because it isn't signed by Apple; on macOS 15: System Settings > Privacy & Security > Open Anyway) |
 
 The first time, press **Prepare**: it downloads the AI engine and models into the `datos` folder
 (about 10 GB with an NVIDIA graphics card, about 6 GB without). Only once.
@@ -175,9 +175,9 @@ Descarga el zip de tu sistema de [Releases](https://github.com/AlonsoTlol/CubeMi
 
 | Sistema | Zip | Abre |
 |---|---|---|
-| Windows 10 u 11 (64 bits) | `CubeMix-x.y.z-windows.zip` | **CubeMix.exe** |
+| Windows 10 u 11 (64 bits) | `CubeMix-x.y.z-windows.zip` | **CubeMix.exe** (si Windows dice «Windows protegió su PC»: Más información > Ejecutar de todas formas, porque no está firmado) |
 | Linux (64 bits, Ubuntu 22.04 o más nuevo, o parecido) | `CubeMix-x.y.z-linux.zip` | **CubeMix.sh** (se abre en tu navegador; `./CubeMix.sh --menu` lo añade al menú de aplicaciones) |
-| Mac con chip Apple (M1 o más nuevo), macOS 14 o más nuevo — **beta** | `CubeMix-x.y.z-mac.zip` | **CubeMix.command** (la primera vez: clic derecho > Abrir > Abrir, porque no está firmado por Apple) |
+| Mac con chip Apple (M1 o más nuevo), macOS 14 o más nuevo — **beta** | `CubeMix-x.y.z-mac.zip` | **CubeMix.command** (la primera vez: clic derecho > Abrir > Abrir, porque no está firmado por Apple; en macOS 15: Ajustes del Sistema > Privacidad y seguridad > Abrir igualmente) |
 
 La primera vez pulsa **Preparar**: descarga el motor de IA y los modelos en la carpeta `datos`
 (unos 10 GB con gráfica NVIDIA, unos 6 GB sin ella). Solo una vez.
