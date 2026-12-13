@@ -5,3 +5,7 @@ __pycache__/
 dist/
 construir/
 herramientas/
+
+# notas de trabajo con rutas y nombres personales (no van al repo)
+docs/analisis-fallos-*.md
+docs/ejemplos-mashups-*.md

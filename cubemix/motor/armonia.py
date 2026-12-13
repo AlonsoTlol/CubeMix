@@ -115,3 +115,29 @@ def puntuar_tramo(mel: dict, a: float, b: float, a_destino, acordes: dict[int, d
         s += mel["rms"][i] * puntuar_nota(pc, info["acorde"], escala(info["tonica"], info["modo"]))
         w += mel["rms"][i]
     return s / w if w > 0.5 else None
+
+
+def puntuar_ventanas(mel: dict, a: float, b: float, a_destino, acordes: dict[int, dict], transporte: int,
+                     ancho: int = 2) -> dict[int, float]:
+    """Como ``puntuar_tramo``, pero por ventanas de ``ancho`` compases del nivel.
+
+    La media de un clip largo esconde los choques: un estribillo que va bien en
+    12 compases y choca en 2 (un cambio de acordes) se oye mal. Devuelve
+    ``{compás donde empieza la ventana: nota}``; solo las ventanas con voz.
+    """
+    t = mel["t"]
+    acum: dict[int, list[float]] = {}
+    for i in np.where(mel["ok"] & (t >= a) & (t < b))[0]:
+        c = int(np.floor(a_destino(t[i])))
+        info = acordes.get(c)
+        if info is None:
+            continue
+        pc = int(round(mel["nota"][i] - transporte)) % 12
+        v = acum.setdefault(c - c % ancho, [0.0, 0.0])
+        v[0] += mel["rms"][i] * puntuar_nota(pc, info["acorde"], escala(info["tonica"], info["modo"]))
+        v[1] += mel["rms"][i]
+    if not acum:
+        return {}
+    # una ventana con solo el final de una nota no cuenta (daría -1 por dos fotogramas)
+    minimo = max(0.25, 0.25 * float(np.median([w for _, w in acum.values()])))
+    return {c: s / w for c, (s, w) in sorted(acum.items()) if w >= minimo}

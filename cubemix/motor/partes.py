@@ -75,4 +75,37 @@ def detectar(bateria, bajo, otros, rejilla, c0: int, c1: int, sr: int = SR, melo
             p["tipo"] = "media"
     if partes and partes[0]["tipo"] != "drop" and partes[0]["ini"] == c0 and partes[0]["fin"] - partes[0]["ini"] <= 8:
         partes[0]["tipo"] = "intro"
-    return partes
+    return ajustar_a_frases(partes)
+
+
+def ajustar_a_frases(partes: list[dict]) -> list[dict]:
+    """Lleva cada corte entre partes al múltiplo de 4 compases más cercano, contado
+    desde el primer drop (las canciones van por frases de 4 y 8 compases).
+
+    La novedad suele notarse un compás antes o después del cambio de verdad (158
+    en vez de 160): sin este ajuste el estribillo caería fuera de la frase. En
+    empate se va hacia delante. Se puede llamar varias veces: no cambia nada si
+    ya está ajustado.
+    """
+    if len(partes) < 2:
+        return [dict(p) for p in partes]
+    ps = [dict(p) for p in partes]
+    ancla = next((p["ini"] for p in ps if p.get("tipo") == "drop"), ps[0]["ini"])
+    for i in range(len(ps) - 1):
+        c = ps[i]["fin"]
+        if c == ancla:
+            continue
+        nuevo = ancla + 4 * int(np.floor((c - ancla) / 4 + 0.5))
+        nuevo = min(max(nuevo, ps[i]["ini"] + 1), ps[i + 1]["fin"] - 1)
+        ps[i]["fin"] = ps[i + 1]["ini"] = int(nuevo)
+    # las partes que se han quedado en menos de 2 compases se juntan con la de al lado
+    out = []
+    for p in ps:
+        if out and p["fin"] - p["ini"] < 2:
+            out[-1]["fin"] = p["fin"]
+        elif out and out[-1]["fin"] - out[-1]["ini"] < 2:
+            p["ini"] = out[-1]["ini"]
+            out[-1] = p
+        else:
+            out.append(p)
+    return out

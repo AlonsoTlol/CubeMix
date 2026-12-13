@@ -323,6 +323,9 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px;
 .comprobaciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 16px 0; }
 .compr { padding: 16px; border-radius: 18px; background: var(--panel); border: 3px solid var(--tinta); box-shadow: 0 6px 0 var(--tinta), 0 0 0 2px rgba(125, 255, 90, .5); }
 .compr.aviso { box-shadow: 0 6px 0 var(--tinta), 0 0 0 2px rgba(255, 210, 63, .7); }
+.avisos-estructura { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 4px; }
+.aviso-e { padding: 10px 14px; border-radius: 14px; background: rgba(255, 210, 63, .12); border: 2px solid rgba(255, 210, 63, .6); font-weight: 700; }
+.aviso-e .chip { margin-left: 8px; }
 .compr .ico { font-size: 34px; float: right; filter: drop-shadow(0 3px 0 var(--tinta)); }
 .compr .t { font-family: "Lilita"; font-size: 19px; margin-bottom: 6px; }
 .compr .v { font-family: "Lilita"; font-size: 32px; color: var(--verde); text-shadow: 0 3px 0 var(--tinta); }

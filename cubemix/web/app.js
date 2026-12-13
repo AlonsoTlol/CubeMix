@@ -204,6 +204,7 @@ const App = {
     $("#ed-compas").innerHTML = `<span class="punto"></span>${ok ? t("compas_ok") : t("compas_duda")} · ${g.pruebas.coinciden}/3 + ${v.pruebas.coinciden}/3 ${t("pruebas")}`;
     this.irA("editor");
     await this.linea.cargar(pid, A, d.colocacion);
+    if (d.colocacion && d.colocacion.aviso === "no_pega" && !d.colocacion.editada) aviso(t("no_pega"), true);
     this.pintarTono();
     if (d.informe && quedarse) return;
   },
@@ -424,7 +425,12 @@ const App = {
       { ok: I.silabas_ok, t: t("res_pulso"), v: pc(s.mashup && s.mashup.en_pulso), d: `${pc(s.original && s.original.en_pulso)} ${t("res_original")}`, ico: "🥁" },
       I.letra ? { ok: I.letra_ok, t: t("res_letra_c"), v: pc(I.letra.se_entiende), d: "Whisper", ico: "🎤" } : null,
       { ok: I.lufs_ok, t: t("res_lufs_c"), v: I.lufs_ok ? "✓" : "⚠", d: `pico ${I.pico}`, ico: "🔊" },
+      I.estructura ? { ok: I.estructura_ok, t: t("res_estructura"), v: I.estructura_ok ? "✓" : String(I.estructura.length),
+        d: I.estructura_ok ? t("res_estructura_bien") : t("res_estructura_mal"), ico: "🧩" } : null,
     ].filter(Boolean);
+    const av = I.estructura || [];
+    $("#res-estructura").classList.toggle("oculto", !av.length);
+    $("#res-estructura").innerHTML = av.map(x => `<div class="aviso-e">⚠ ${escapar(t("est_" + x.id))} <span class="chip">${escapar(t("compas"))} ${x.compas}</span></div>`).join("");
     $("#res-compr").innerHTML = tarjetas.map(x => `<div class="compr ${x.ok ? "" : "aviso"}"><span class="ico">${x.ico}</span><div class="t">${escapar(x.t)}</div><div class="v">${escapar(x.v)}</div><div class="d">${escapar(x.d)}</div></div>`).join("");
     $("#res-lufs").innerHTML = `<table class="tabla"><tr><th>${t("parte")}</th><th>s</th><th>${t("mashup")}</th><th>${t("original")}</th><th>${t("dif")}</th></tr>` +
       I.lufs.map(f => `<tr><td>${t("parte_" + f.parte)}</td><td>${tiempoBonito(f.ini)}</td><td>${f.mashup}</td><td>${f.original}</td><td>${f.diferencia > 0 ? "+" : ""}${f.diferencia}</td></tr>`).join("") + "</table>";

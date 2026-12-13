@@ -249,7 +249,9 @@ def _proponer(pistas: Path, rej_voz, mapa, partes_t, acordes, frases, mel, fuert
         return float(np.mean(activos <= np.percentile(rms_v[k], 90)))
 
     secciones = letra.secciones(frases, rej_voz, energia, volumen, fuertes, titulo)
-    return secciones, colocar.proponer(mapa, partes_t, acordes, secciones, frases, mel, tramo_c)
+    prop = colocar.proponer(mapa, partes_t, acordes, secciones, frases, mel, tramo_c)
+    partes_t[:] = prop.pop("partes")       # partes ajustadas a frases de 4 compases (las usa la mezcla)
+    return secciones, prop
 
 
 def proponer(pid: str) -> dict:
@@ -312,6 +314,7 @@ def tono(pid: str, semitonos: int) -> dict:
 def montar_mashup(pid: str, transcribir: bool = True) -> dict:
     from .motor import audio, colocar, montar, verificar
     from .motor.ritmo import Rejilla
+    import numpy as np
 
     P = proy.cargar(pid)
     d = proy.carpeta(pid)
@@ -344,6 +347,11 @@ def montar_mashup(pid: str, transcribir: bool = True) -> dict:
     inf = verificar.verificar(mp3, original, base, tramo, clips, mapa, A["adelanto"], A["voz"]["fuertes"],
                               A["gd"]["partes"], A["voz"]["idioma"], transcribir=transcribir, progreso=pasos.progreso,
                               voz_sola=seco)
+    z = np.load(d / "pistas" / "melodia.npz")
+    inf.update(verificar.estructura(clips, mapa, A["gd"]["partes"], A["voz"].get("secciones", []), A["voz"]["frases"],
+                                    tuple(A["tramo_compases"]), {k: z[k] for k in z.files},
+                                    {int(k): v for k, v in A["gd"]["acordes"].items()}, s))
+    inf["todo_ok"] = bool(inf["todo_ok"] and inf["estructura_ok"])
     inf.update(clips=info_clips, mezcla=info_mezcla, transporte=s, archivo=mp3.name,
                tono=proy.leer_json(d / "pistas" / f"gd_t{s:+d}.json", {"semitonos": 0}),
                fecha=time.strftime("%Y-%m-%d %H:%M"))

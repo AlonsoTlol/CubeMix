@@ -328,12 +328,19 @@ def secciones(fr: list[dict], rejilla, energia_inst=None, volumen_voz=None, fuer
         corte = np.median([s["intensidad"] for s in repetidas])
         con_titulo = {s["id"] for s in repetidas if s["intensidad"] > corte}
     for i, s in enumerate(out):
+        s["con_titulo"] = s["id"] in con_titulo    # aquí empieza un bloque de estribillo
         if s["repeticion"] < 0.6:
             s["tipo"] = "estrofa"
         elif s["id"] in con_titulo:
             s["tipo"] = "estribillo"
-        elif i > 0 and out[i - 1].get("tipo") == "estribillo" and rejilla.compas_de(s["a"]) - rejilla.compas_de(out[i - 1]["b"]) < 1.2:
-            s["tipo"] = "estribillo"     # continuación del estribillo
+        elif i > 0 and out[i - 1].get("tipo") == "estribillo" and rejilla.compas_de(s["a"]) - rejilla.compas_de(out[i - 1]["b"]) < 2.5:
+            s["tipo"] = "estribillo"     # continuación del estribillo (Whisper a veces deja un hueco)
         else:
             s["tipo"] = "pre"
+    # La segunda mitad de un estribillo se parece a la de otro estribillo: también lo es,
+    # aunque el hueco con la primera mitad sea grande ("I said ooh I'm drowning...").
+    estribillos = [s["texto"] for s in out if s["tipo"] == "estribillo"]
+    for s in out:
+        if s["tipo"] == "pre" and any(difflib.SequenceMatcher(None, s["texto"], e).ratio() >= 0.6 for e in estribillos):
+            s["tipo"] = "estribillo"
     return out

@@ -25,7 +25,8 @@ type the level's Newgrounds ID and the MP3 is ready to replace the level's song.
 - **Automatic placement**: verses on the soft parts, the chorus on the drop, scored with chords and beat
 - **Timeline**: drag phrases bar by bar, change the key, listen right away
 - **Checks at the end**: sync against the base song every 10 s, strong syllables on the beat,
-  lyrics still understandable (Whisper on the final mix) and loudness per part
+  lyrics still understandable (Whisper on the final mix), loudness per part and the structure
+  (chorus on the hit, lyrics in order and not cut, no clashes with the chords, a proper ending)
 - **Song File Hub** (Geometry Dash): tells you if someone already uploaded the same mashup
 - English and Spanish
 
@@ -43,6 +44,10 @@ They come from making mashups by hand and from the [Song File Hub](https://songf
 - The chorus comes in like in the original song, relative to the hit of the part
   (Blinding Lights: the "ooh" lands on the drop).
 - Drops are not filled with vocals, and the music is not pushed down too much.
+- Long blocks with one shift: what comes before and after the chorus in the song keeps the same
+  shift, so the pre-chorus runs straight into the hit. Lyrics always go forward in the song.
+- It starts with a short line if the section begins in silence, and ends with a closing line
+  with a long echo that fades out before the end.
 
 ## Download
 
@@ -121,7 +126,8 @@ escribes el ID de Newgrounds del nivel y el MP3 sale listo para cambiar la canci
 - **Colocación automática**: estrofas en las partes suaves y el estribillo en el drop, puntuado con acordes y pulso
 - **Línea de tiempo**: arrastra las frases compás a compás, cambia el tono, escucha al momento
 - **Comprobaciones al final**: sync con la canción base cada 10 s, sílabas fuertes en el pulso,
-  que la letra se entienda (Whisper sobre la mezcla) y volumen por partes
+  que la letra se entienda (Whisper sobre la mezcla), volumen por partes y la estructura
+  (estribillo en el golpe, letra en orden y sin cortar, sin choques con los acordes, buen final)
 - **Song File Hub** (Geometry Dash): te avisa si alguien ya subió el mismo mashup
 - En español y en inglés
 
@@ -137,6 +143,11 @@ escribes el ID de Newgrounds del nivel y el MP3 sale listo para cambiar la canci
 - El estribillo entra como en la canción original respecto al golpe de la parte
   (Blinding Lights: el «ooh» cae en el golpe del drop).
 - No se llenan los drops de voz ni se baja demasiado la música.
+- Bloques largos con un solo salto: lo que va antes y después del estribillo en la canción
+  sigue con el mismo salto, para que el pre-estribillo llegue sin corte al golpe. La letra
+  siempre va hacia delante.
+- Si el trozo empieza en silencio, entra una frase corta; y acaba con una frase de cierre con
+  eco largo que se apaga antes del final.
 
 ## Descarga
 
