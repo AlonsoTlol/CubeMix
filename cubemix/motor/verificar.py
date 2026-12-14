@@ -167,11 +167,14 @@ def verificar(mp3, original: np.ndarray, base: np.ndarray, tramo: tuple[float, f
 # --------------------------------------------------------------------------- estructura
 
 def estructura(clips: list[dict], mapa, partes: list[dict], secciones: list[dict], frases: list[dict],
-               tramo_c: tuple[float, float], mel: dict, acordes: dict[int, dict], transporte: int) -> dict:
+               tramo_c: tuple[float, float], mel: dict, acordes: dict[int, dict], transporte: int,
+               pref: dict | None = None, quitadas=()) -> dict:
     """Revisa la colocación como la revisaría alguien que monta mashups a mano.
 
     Devuelve ``{"estructura_ok": bool, "estructura": [{"id", "compas"}...]}``; cada
-    aviso dice qué falla y en qué compás del nivel (la interfaz lo traduce).
+    aviso dice qué falla y en qué compás del nivel (la interfaz lo traduce). Lo que el
+    usuario ha pedido (``pref``: drops sin voz, solo el estribillo, frases quitadas)
+    no cuenta como fallo.
     """
     from . import armonia
 
@@ -229,7 +232,7 @@ def estructura(clips: list[dict], mapa, partes: list[dict], secciones: list[dict
             s = sec.get(i)
             if not s or s.get("tipo") != "estribillo":
                 continue
-            faltan = [f for f in s["frases"] if f not in ids]
+            faltan = [f for f in s["frases"] if f not in ids and f not in quitadas]
             cortado = [f for f in faltan if c_ini <= x(fr[f]["a"], k) and x(fr[f]["b"], k) <= c_fin - 0.5
                        and min(s["frases"]) < f < max(ids)]
             if cortado:
@@ -254,15 +257,18 @@ def estructura(clips: list[dict], mapa, partes: list[dict], secciones: list[dict
             if nota < 0:
                 aviso("choque", compas)
     # 6. huecos: al empezar, antes de un drop y drops casi sin voz
-    if tramos[0][0] - c_ini > 4:
+    pref = pref or {}
+    solo_estribillo = pref.get("letra") == "estribillo"
+    if tramos[0][0] - c_ini > 4 and not solo_estribillo:
         aviso("hueco_inicio", c_ini)
     for p in drops:
         fin = min(p["fin"], c_fin)
         voz = sum(max(0.0, min(b, fin) - max(a, p["ini"])) for a, b in tramos)
-        if voz < 0.6 * (fin - p["ini"]):
+        if voz < 0.6 * (fin - p["ini"]) and pref.get("drops", "normal") == "normal" and not solo_estribillo:
             aviso("drop_vacio", p["ini"])
         antes = [b for a, b in tramos if b <= p["ini"] + 0.5]
-        if voz > 0 and antes and p["ini"] - max(antes) > 2 and not any(a < p["ini"] < b for a, b in tramos):
+        if (voz > 0 and antes and p["ini"] - max(antes) > 2 and not any(a < p["ini"] < b for a, b in tramos)
+                and pref.get("drops", "normal") == "normal"):        # con «poca» voz, el silencio es lo pedido
             aviso("hueco_antes_drop", max(antes))
     # 7. el final: con eco y acabando antes de que se acabe el tramo
     a, b = tramos[-1]

@@ -197,7 +197,7 @@ def analizar(pid: str) -> dict:
     pasos.empezar("colocar", "Buscando dónde encaja cada frase")
     frases = letra.frases(palabras)
     secciones, prop = _proponer(pistas, rej_voz, mapa, partes_t, acordes, frases, mel, fuertes, (c_ini, c_fin),
-                                P["letra"].get("titulo", ""))
+                                P["letra"].get("titulo", ""), proy.preferencias(P.get("preferencias")))
     col = proy.leer_json(d / "colocacion.json")
     if col is None or not col.get("editada"):
         proy.escribir_json(d / "colocacion.json", dict(prop, editada=False))
@@ -229,8 +229,9 @@ def analizar(pid: str) -> dict:
     return {"transporte": col["transporte"], "clips": len(col["clips"])}
 
 
-def _proponer(pistas: Path, rej_voz, mapa, partes_t, acordes, frases, mel, fuertes, tramo_c, titulo=""):
-    """Secciones de la letra y propuesta de colocación (rápido: usa lo ya analizado)."""
+def _proponer(pistas: Path, rej_voz, mapa, partes_t, acordes, frases, mel, fuertes, tramo_c, titulo="", pref=None):
+    """Secciones de la letra y propuesta de colocación (rápido: usa lo ya analizado).
+    ``pref``: las «Cosas a tener en cuenta» del proyecto (``proyecto.preferencias``)."""
     import numpy as np
 
     from .motor import audio, colocar, letra, partes
@@ -249,7 +250,7 @@ def _proponer(pistas: Path, rej_voz, mapa, partes_t, acordes, frases, mel, fuert
         return float(np.mean(activos <= np.percentile(rms_v[k], 90)))
 
     secciones = letra.secciones(frases, rej_voz, energia, volumen, fuertes, titulo)
-    prop = colocar.proponer(mapa, partes_t, acordes, secciones, frases, mel, tramo_c)
+    prop = colocar.proponer(mapa, partes_t, acordes, secciones, frases, mel, tramo_c, pref=pref)
     partes_t[:] = prop.pop("partes")       # partes ajustadas a frases de 4 compases (las usa la mezcla)
     return secciones, prop
 
@@ -263,21 +264,28 @@ def proponer(pid: str) -> dict:
 
     d = proy.carpeta(pid)
     A = proy.leer_json(d / "analisis.json")
-    pasos = Pasos({"colocar": 1})
+    pasos = Pasos({"colocar": 1, "tono": 3})
     pasos.empezar("colocar", "Buscando dónde encaja cada frase")
     z = np.load(d / "pistas" / "melodia.npz")
     mel = {k: z[k] for k in z.files}
     rv = Rejilla.de_dict(A["voz"]["rejilla"])
     mapa = colocar.Mapa(Rejilla.de_dict(A["gd"]["rejilla"]), rv, A["mapa"]["f"])
     acordes = {int(k): v for k, v in A["gd"]["acordes"].items()}
+    P = proy.cargar(pid)
     secciones, prop = _proponer(d / "pistas", rv, mapa, A["gd"]["partes"], acordes, A["voz"]["frases"], mel,
-                                A["voz"]["fuertes"], tuple(A["tramo_compases"]), proy.cargar(pid)["letra"].get("titulo", ""))
+                                A["voz"]["fuertes"], tuple(A["tramo_compases"]), P["letra"].get("titulo", ""),
+                                proy.preferencias(P.get("preferencias")))
     A["voz"]["secciones"] = secciones
     A["propuesta"] = prop
     proy.escribir_json(d / "analisis.json", A)
     proy.escribir_json(d / "colocacion.json", dict(prop, editada=False))
+    s = int(prop["transporte"])
+    if not (d / "vista" / f"gd_t{s:+d}.wav").exists():        # el editor necesita oír la base en ese tono
+        from .motor import audio
+        pasos.empezar("tono", f"Cambiando el tono de la canción entera ({s:+d})")
+        _vista_tono(d, audio.cargar(d / "fuentes" / P["gd"]["copia"]), s, pasos.progreso)
     pasos.progreso(1)
-    return {"transporte": prop["transporte"], "clips": len(prop["clips"])}
+    return {"transporte": s, "clips": len(prop["clips"]), "aviso": prop.get("aviso")}
 
 
 def _vista_tono(d: Path, gd, semitonos: int, progreso=None) -> Path:
@@ -333,7 +341,9 @@ def montar_mashup(pid: str, transcribir: bool = True) -> dict:
     V = audio.cargar(d / "pistas" / "voz_estirada.wav")
     tramo = tuple(A["tramo"])
     clips = [c for c in C["clips"] if not c.get("silencio")]
-    voz, seco, info_clips = montar.construir_voz(base, V, A["adelanto"], clips, mapa, tramo[1], pasos.progreso)
+    pref = proy.preferencias(P.get("preferencias"))
+    voz, seco, info_clips = montar.construir_voz(base, V, A["adelanto"], clips, mapa, tramo[1], pasos.progreso,
+                                                 extra_db=float(pref["volumen_voz"]))
 
     pasos.empezar("mezcla", "Mezclando")
     out, info_mezcla = montar.mezclar(base, voz, seco, A["gd"]["partes"], mapa, tramo)
@@ -350,7 +360,8 @@ def montar_mashup(pid: str, transcribir: bool = True) -> dict:
     z = np.load(d / "pistas" / "melodia.npz")
     inf.update(verificar.estructura(clips, mapa, A["gd"]["partes"], A["voz"].get("secciones", []), A["voz"]["frases"],
                                     tuple(A["tramo_compases"]), {k: z[k] for k in z.files},
-                                    {int(k): v for k, v in A["gd"]["acordes"].items()}, s))
+                                    {int(k): v for k, v in A["gd"]["acordes"].items()}, s,
+                                    pref=pref, quitadas=C.get("quitadas", ())))
     inf["todo_ok"] = bool(inf["todo_ok"] and inf["estructura_ok"])
     inf.update(clips=info_clips, mezcla=info_mezcla, transporte=s, archivo=mp3.name,
                tono=proy.leer_json(d / "pistas" / f"gd_t{s:+d}.json", {"semitonos": 0}),

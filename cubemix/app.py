@@ -248,7 +248,8 @@ def api_crear(d):
         a = d[k].get("archivo")
         if a and not Path(a).is_file():
             return {"ok": False, "error": f"No encuentro el archivo: {a}"}
-    p = proyecto.crear(d.get("nombre") or "Mi mashup", d["gd"], d["letra"], d.get("tramo"))
+    p = proyecto.crear(d.get("nombre") or "Mi mashup", d["gd"], d["letra"], d.get("tramo"),
+                       d.get("preferencias"), d.get("notas", ""))
     return {"ok": True, "id": p["id"]}
 
 
@@ -259,7 +260,9 @@ def api_proyectos(_):
 def api_proyecto(d):
     pid = d["id"]
     c = proyecto.carpeta(pid)
-    return {"proyecto": proyecto.cargar(pid), "analisis": proyecto.leer_json(c / "analisis.json"),
+    p = proyecto.cargar(pid)
+    p["preferencias"] = proyecto.preferencias(p.get("preferencias"))
+    return {"proyecto": p, "analisis": proyecto.leer_json(c / "analisis.json"),
             "colocacion": proyecto.leer_json(c / "colocacion.json"), "informe": proyecto.leer_json(c / "salida" / "informe.json"),
             "vistas": sorted(f.name for f in (c / "vista").glob("*.wav")) if (c / "vista").exists() else []}
 
@@ -291,6 +294,11 @@ def api_montar(d):
     return MOTOR.lanzar("montar", d["id"])
 
 
+def api_proponer(d):
+    """Rehace la propuesta automática (p. ej. tras cambiar las «Cosas a tener en cuenta»)."""
+    return MOTOR.lanzar("proponer", d["id"])
+
+
 def api_cancelar(_):
     return MOTOR.cancelar()
 
@@ -312,6 +320,10 @@ def api_ajustes(d):
     p.setdefault("ajustes", {}).update(d.get("ajustes", {}))
     if "nombre" in d:
         p["nombre"] = d["nombre"]
+    if "preferencias" in d:
+        p["preferencias"] = proyecto.preferencias(d["preferencias"])
+    if "notas" in d:
+        p["notas"] = str(d["notas"] or "")[:5000]
     proyecto.guardar(p)
     return {"ok": True}
 
@@ -519,6 +531,8 @@ def _ventana(url: str, oculto: bool) -> bool:
         import webview
 
         _id_de_aplicacion()
+        if oculto:            # la prueba oculta no suena (música del menú)
+            url += ("&" if "?" in url else "?") + "silencio"
         VENTANA = webview.create_window(NOMBRE, url, width=1380, height=880, min_size=(1100, 700),
                                         background_color="#140a33", text_select=False, hidden=oculto)
         VENTANA.events.shown += lambda: _poner_icono(VENTANA)

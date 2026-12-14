@@ -23,11 +23,14 @@ type the level's Newgrounds ID and the MP3 is ready to replace the level's song.
 - **Vocals with AI**: BS-Roformer (or Demucs htdemucs_ft)
 - **Lyrics**: Whisper large-v3 transcription and word alignment with a freely licensed aligner
 - **Automatic placement**: verses on the soft parts, the chorus on the drop, scored with chords and beat
+- **Things to keep in mind**: only the chorus, vocals in the drops (normal, a little, none), start with the chorus,
+  vocal volume, remove lines that say certain words, keep the base song's key; plus notes for yourself
 - **Timeline**: drag phrases bar by bar, change the key, listen right away
 - **Checks at the end**: sync against the base song every 10 s, strong syllables on the beat,
   lyrics still understandable (Whisper on the final mix), loudness per part and the structure
   (chorus on the hit, lyrics in order and not cut, no clashes with the chords, a proper ending)
 - **Song File Hub** (Geometry Dash): tells you if someone already uploaded the same mashup
+- **Background music**: the home screen plays your finished mashups (you can pause it or skip)
 - English and Spanish
 
 <p align="center"><img src="docs/resultado.png" alt="CubeMix report" width="800"></p>
@@ -144,11 +147,14 @@ escribes el ID de Newgrounds del nivel y el MP3 sale listo para cambiar la canci
 - **Voz con IA**: BS-Roformer (o Demucs htdemucs_ft)
 - **Letra**: transcripción con Whisper large-v3 y alineado palabra a palabra con un alineador de licencia libre
 - **Colocación automática**: estrofas en las partes suaves y el estribillo en el drop, puntuado con acordes y pulso
+- **Cosas a tener en cuenta**: solo el estribillo, voz en los drops (normal, poca o ninguna), empezar con el estribillo,
+  volumen de la voz, quitar frases que digan ciertas palabras, no cambiar el tono de la base; y notas para ti
 - **Línea de tiempo**: arrastra las frases compás a compás, cambia el tono, escucha al momento
 - **Comprobaciones al final**: sync con la canción base cada 10 s, sílabas fuertes en el pulso,
   que la letra se entienda (Whisper sobre la mezcla), volumen por partes y la estructura
   (estribillo en el golpe, letra en orden y sin cortar, sin choques con los acordes, buen final)
 - **Song File Hub** (Geometry Dash): te avisa si alguien ya subió el mismo mashup
+- **Música de fondo**: en el inicio suenan tus mashups ya hechos (se puede pausar o pasar al siguiente)
 - En español y en inglés
 
 <p align="center"><img src="docs/editor.png" alt="Línea de tiempo de CubeMix" width="800"></p>

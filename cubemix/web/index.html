@@ -116,6 +116,12 @@
           <div class="sfh oculto" id="sfh"><span class="chip"><span data-t="sfh_espera">Elige las dos canciones y miro Song File Hub</span></span></div>
         </div>
 
+        <div class="panel ancho">
+          <h2><span class="num">5</span><span data-t="paso5">Cosas a tener en cuenta (opcional)</span></h2>
+          <div class="nota-pie" data-t="pref_nota" style="margin:0 0 6px">La IA no lee lo que escribes: elige aquí lo que quieres y lo tendrá en cuenta al colocar la voz.</div>
+          <div id="pref-nuevo"></div>
+        </div>
+
         <div class="ancho centro">
           <button class="boton grande amarillo" id="b-analizar" disabled><span class="ico">⚡</span><span data-t="analizar">¡Analizar!</span></button>
         </div>
@@ -152,6 +158,7 @@
         <div class="hueco" style="flex:1"></div>
         <button class="boton peque gris" id="b-zoom-menos">🔍−</button>
         <button class="boton peque gris" id="b-zoom-mas">🔍+</button>
+        <button class="boton peque gris" id="b-pref" data-t-title="pref_titulo" title="Cosas a tener en cuenta">📝 <span data-t="pref_boton">Tener en cuenta</span></button>
         <button class="boton peque rosa" id="b-propuesta"><span data-t="propuesta">Propuesta automática</span></button>
         <button class="boton amarillo" id="b-montar"><span class="ico">💿</span><span data-t="montar">Montar MP3</span></button>
       </div>
@@ -205,6 +212,47 @@
 </div>
 
 <!-- ============================================================ ACTUALIZAR -->
+<!-- música de fondo del menú: tus mashups guardados -->
+<div class="musica oculto" id="musica">
+  <div class="m-disco"><div class="vinilo"></div></div>
+  <div class="m-info"><div class="m-titulo" id="m-titulo" data-t="musica_titulo">Sonando tus mashups</div><div class="m-nombre" id="m-nombre"></div></div>
+  <button class="m-boton" id="m-play" data-t-title="musica_pausa" title="Pausa / seguir">❚❚</button>
+  <button class="m-boton" id="m-sig" data-t-title="musica_sig" title="Siguiente">⏭</button>
+  <input type="range" id="m-vol" min="0" max="100" value="35" data-t-title="musica_vol" title="Volumen">
+</div>
+
+<div id="velo-pref" class="velo oculto">
+  <div class="panel ventana-act ventana-pref">
+    <div class="titulo cian" data-t="pref_titulo">Cosas a tener en cuenta</div>
+    <div class="nota-pie" data-t="pref_nota" style="margin:4px 0 12px">La IA no lee lo que escribes: elige aquí lo que quieres y lo tendrá en cuenta al colocar la voz.</div>
+    <div id="pref-editor"></div>
+    <div class="fila act-botones">
+      <button class="boton amarillo" id="b-pref-guardar"><span class="ico">✔</span><span data-t="pref_guardar">Guardar</span></button>
+      <button class="boton gris" id="b-pref-cancelar"><span data-t="cancelar">Cancelar</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- «Cosas a tener en cuenta»: la misma caja en el formulario y en el editor -->
+<template id="tpl-pref">
+  <div class="pref">
+    <div class="pref-col">
+      <div class="campo"><label data-t="pref_letra">Qué letra usar</label>
+        <div class="pestanas" data-k="letra"><button data-v="toda" data-t="pref_letra_toda">Toda la canción</button><button data-v="estribillo" data-t="pref_letra_estribillo">Solo el estribillo</button></div></div>
+      <div class="campo"><label data-t="pref_drops">Voz en los drops</label>
+        <div class="pestanas" data-k="drops"><button data-v="normal" data-t="pref_drops_normal">Normal</button><button data-v="poca" data-t="pref_drops_poca">Poca</button><button data-v="sin" data-t="pref_drops_sin">Sin voz</button></div></div>
+      <div class="campo"><label data-t="pref_volumen">Volumen de la voz</label>
+        <div class="pestanas" data-k="volumen_voz"><button data-v="-3" data-t="pref_vol_baja">Más baja</button><button data-v="0" data-t="pref_vol_normal">Normal</button><button data-v="3" data-t="pref_vol_alta">Más alta</button></div></div>
+    </div>
+    <div class="pref-col">
+      <label class="interruptor"><input type="checkbox" data-k="empezar_estribillo"><span class="pista"></span><span data-t="pref_empezar">Empezar con el estribillo</span></label>
+      <label class="interruptor"><input type="checkbox" data-k="tono_fijo"><span class="pista"></span><span data-t="pref_tono">No cambiar el tono de la canción base</span></label>
+      <div class="campo"><label data-t="pref_quitar">Quitar las frases que digan…</label><input class="entrada" data-k="quitar" data-t-ph="pref_quitar_ph" placeholder="palabra, otra palabra"></div>
+      <div class="campo"><label data-t="pref_notas">Notas para ti</label><textarea class="entrada" data-k="notas" rows="3" data-t-ph="pref_notas_ph" placeholder="Lo que quieras recordar de este mashup. No cambia el resultado."></textarea></div>
+    </div>
+  </div>
+</template>
+
 <div id="velo-act" class="velo oculto">
   <div class="panel ventana-act">
     <div class="titulo cian" id="act-titulo"></div>

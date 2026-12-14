@@ -61,9 +61,41 @@ def escribir_json(ruta: Path, datos) -> None:
     tmp.replace(ruta)
 
 
-def crear(nombre: str, gd: dict, letra: dict, tramo: list[float] | None = None) -> dict:
+# «Cosas a tener en cuenta»: lo que el usuario pide para su mashup. Las usa la propuesta
+# automática (motor/colocar.py) salvo el volumen, que se aplica al montar (motor/montar.py).
+PREFERENCIAS = {
+    "letra": "toda",               # "toda" la canción o solo el "estribillo"
+    "drops": "normal",             # voz en los drops: "normal", "poca" (solo el golpe del estribillo) o "sin"
+    "empezar_estribillo": False,   # la primera parte con voz empieza con el estribillo
+    "tono_fijo": False,            # no cambiar el tono de la canción base
+    "quitar": "",                  # palabras separadas por comas: las frases que las dicen no se usan
+    "volumen_voz": 0,              # dB sobre el nivel automático de la voz: -3, 0 o 3
+}
+OPCIONES = {"letra": ("toda", "estribillo"), "drops": ("normal", "poca", "sin"), "volumen_voz": (-3, 0, 3)}
+DE_LA_PROPUESTA = ("letra", "drops", "empezar_estribillo", "tono_fijo", "quitar")
+
+
+def preferencias(d: dict | None) -> dict:
+    """Las preferencias con sus valores por defecto; lo desconocido o raro se ignora."""
+    p = dict(PREFERENCIAS)
+    for k, v in (d or {}).items():
+        if k not in p:
+            continue
+        if k in OPCIONES:
+            if v in OPCIONES[k]:
+                p[k] = v
+        elif isinstance(p[k], bool):
+            p[k] = bool(v)
+        else:
+            p[k] = str(v)[:500]
+    return p
+
+
+def crear(nombre: str, gd: dict, letra: dict, tramo: list[float] | None = None,
+          pref: dict | None = None, notas: str = "") -> dict:
     """``gd``: ``{"newgrounds": id}`` o ``{"archivo": ruta}``; ``letra``: ``{"archivo": ruta}``.
-    Se COPIAN los archivos: los originales del usuario no se tocan nunca."""
+    Se COPIAN los archivos: los originales del usuario no se tocan nunca. ``notas`` son
+    solo para el usuario (no cambian el mashup)."""
     pid = time.strftime("%Y%m%d-%H%M%S-") + _slug(nombre)
     d = carpeta(pid)
     (d / "fuentes").mkdir(parents=True, exist_ok=True)
@@ -80,7 +112,8 @@ def crear(nombre: str, gd: dict, letra: dict, tramo: list[float] | None = None) 
     info_letra = dict(letra, copia=dst.name)
     info_letra.setdefault("titulo", src.stem)
     p = {"id": pid, "nombre": nombre, "creado": time.strftime("%Y-%m-%d %H:%M"), "gd": info_gd, "letra": info_letra,
-         "tramo": tramo, "estado": "nuevo", "ajustes": {"separador": "roformer"}}
+         "tramo": tramo, "estado": "nuevo", "ajustes": {"separador": "roformer"},
+         "preferencias": preferencias(pref), "notas": str(notas or "")[:5000]}
     escribir_json(d / "proyecto.json", p)
     return p
 
@@ -101,10 +134,20 @@ def listar() -> list[dict]:
     for d in sorted(rutas.proyectos().iterdir(), reverse=True):
         p = leer_json(d / "proyecto.json")
         if p:
+            mp3 = next((f.name for f in (d / "salida").glob("*.mp3")), None) if (d / "salida").exists() else None
             out.append({k: p.get(k) for k in ("id", "nombre", "creado", "estado")} |
-                       {"gd": p["gd"].get("titulo"), "letra": p["letra"].get("titulo"),
-                        "mp3": next((f.name for f in (d / "salida").glob("*.mp3")), None) if (d / "salida").exists() else None})
+                       {"gd": p["gd"].get("titulo"), "letra": p["letra"].get("titulo"), "mp3": mp3,
+                        "notas": p.get("notas", ""), "voz": _donde_suena_la_voz(d) if mp3 else None})
     return out
+
+
+def _donde_suena_la_voz(d: Path) -> list[float] | None:
+    """[inicio, fin] de la voz en el MP3 (segundos), para la música de fondo del menú."""
+    cl = (leer_json(d / "salida" / "informe.json") or {}).get("clips") or []
+    try:
+        return [min(float(c["ini"]) for c in cl), max(float(c["fin"]) for c in cl)] if cl else None
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 def borrar(pid: str) -> None:

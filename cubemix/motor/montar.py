@@ -115,8 +115,9 @@ def _procesar_clip(x: np.ndarray, zona: str, objetivo_lufs: float) -> np.ndarray
 
 
 def construir_voz(base: np.ndarray, V: np.ndarray, adelanto: float, clips: list[dict], mapa, fin_tramo: float,
-                  progreso=None) -> tuple[np.ndarray, np.ndarray, list[dict]]:
-    """Coloca y procesa cada clip. Devuelve (voz con efectos, voz seca, informe por clip)."""
+                  progreso=None, extra_db: float = 0.0) -> tuple[np.ndarray, np.ndarray, list[dict]]:
+    """Coloca y procesa cada clip. Devuelve (voz con efectos, voz seca, informe por clip).
+    ``extra_db``: «volumen de la voz» de las preferencias, sobre el nivel automático."""
     import pedalboard as pb
 
     N = base.shape[1]
@@ -135,7 +136,7 @@ def construir_voz(base: np.ndarray, V: np.ndarray, adelanto: float, clips: list[
         x *= (np.clip((t - a + 0.012) / 0.012, 0, 1) * np.clip((b + 0.04 - t) / 0.04, 0, 1)).astype(np.float32)
         ini, fin = mapa.destino(a, k), mapa.destino(b, k)
         musica = audio.lufs(base[:, int(max(0, ini - 0.3) * SR):int(max(0, fin + 0.3) * SR)])
-        objetivo = musica + NIVEL.get(z, -1.2) + float(c.get("db", 0))
+        objetivo = musica + NIVEL.get(z, -1.2) + float(c.get("db", 0)) + extra_db
         y = _procesar_clip(x, z, objetivo)
         j = int(round((mapa.destino(i0 / SR * vel, k) + adelanto) * SR))
         if j < 0:

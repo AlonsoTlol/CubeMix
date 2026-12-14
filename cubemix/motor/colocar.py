@@ -29,12 +29,19 @@ La propuesta copia cómo se hicieron a mano los mashups aprobados
    apaga antes de que acabe el tramo.
 5. **El tono:** la voz NUNCA cambia de tono. Si hace falta, se mueve la canción
    de GD entera (``transporte`` en semitonos), y se prefiere no moverla.
+
+Las «Cosas a tener en cuenta» del usuario (``proyecto.PREFERENCIAS``) cambian la
+propuesta: solo el estribillo, drops con poca voz o sin ella, empezar con el
+estribillo, no cambiar el tono de la base y quitar las frases que dicen ciertas
+palabras (la frase se calla; lo de alrededor sigue en su sitio).
 """
 
 from __future__ import annotations
 
 import difflib
 import math
+import re
+import unicodedata
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -82,22 +89,36 @@ def puntuar_clip(mapa: Mapa, clip: dict, acordes: dict[int, dict], mel: dict, tr
 
 def proponer(mapa: Mapa, partes: list[dict], acordes: dict[int, dict], secciones: list[dict],
              frases: list[dict], mel: dict, tramo_compases: tuple[float, float],
-             transportes=range(-3, 4)) -> dict:
-    """Prueba cada transporte de la canción de GD y se queda con la mejor colocación."""
+             transportes=range(-3, 4), pref: dict | None = None) -> dict:
+    """Prueba cada transporte de la canción de GD y se queda con la mejor colocación.
+    ``pref``: las «Cosas a tener en cuenta» (sin ellas, la propuesta de siempre)."""
+    pref = pref or {}
+    if pref.get("tono_fijo"):
+        transportes = [0]
     partes = ajustar_a_frases(partes)
     resultados = []
     for s in transportes:
-        plan = _Plan(mapa, partes, acordes, secciones, frases, mel, tramo_compases, s)
+        plan = _Plan(mapa, partes, acordes, secciones, frases, mel, tramo_compases, s, pref=pref)
         clips, nota = plan.hacer()
         total = nota - 0.03 * abs(s)        # cambiar de tono tiene un coste pequeño (deriva, limitador)
         resultados.append((total, s, clips, plan.media))
     resultados.sort(key=lambda r: -r[0])
     total, s, clips, media = resultados[0]
     out = {"transporte": s, "clips": clips, "puntos": round(total, 3), "partes": partes,
-           "alternativas": [{"transporte": r[1], "puntos": round(r[0], 3)} for r in resultados]}
-    if not clips or media < NO_PEGA:
+           "alternativas": [{"transporte": r[1], "puntos": round(r[0], 3)} for r in resultados],
+           "preferencias": {k: pref[k] for k in ("letra", "drops", "empezar_estribillo", "tono_fijo", "quitar") if k in pref},
+           "quitadas": sorted(plan.quitadas)}
+    if not clips:
+        out["aviso"] = "nada"               # con estas preferencias no cabe ninguna frase
+    elif media < NO_PEGA:
         out["aviso"] = "no_pega"            # mejor decirlo que montar algo que suena mal
     return out
+
+
+def _normal(s: str) -> str:
+    """Minúsculas, sin tildes y sin signos: para buscar palabras en la letra."""
+    s = "".join(c for c in unicodedata.normalize("NFD", str(s).lower()) if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[^a-z0-9ñ']+", " ", s).replace("'", "").split())
 
 
 @dataclass
@@ -122,12 +143,20 @@ class _Plan:
     s: int
     grupos: list[_Grupo] = field(default_factory=list)
     media: float = 0.0
+    pref: dict = field(default_factory=dict)
 
     def __post_init__(self):
         self.frases = {f["id"]: f for f in self.frases_l}
         self.sec = {x["id"]: x for x in self.secciones}
         self.de_frase = {fid: x["id"] for x in self.secciones for fid in x["frases"]}
         self.c_ini, self.c_fin = self.tramo
+        # preferencias del usuario
+        self.solo_estribillo = self.pref.get("letra") == "estribillo"
+        self.modo_drops = self.pref.get("drops", "normal")
+        self.empezar_estribillo = bool(self.pref.get("empezar_estribillo"))
+        quitar = [w for w in (_normal(x) for x in str(self.pref.get("quitar", "")).split(",")) if w]
+        self.quitadas = {f["id"] for f in self.frases_l if any(f" {w} " in f" {_normal(f['texto'])} " for w in quitar)}
+        self.partes_drop = [p for p in self.partes if p["tipo"] == "drop"]
         self.n_bloques = 0
         # el final: la última parte, si no es un drop y es corta
         ult = self.partes[-1] if self.partes else None
@@ -167,7 +196,23 @@ class _Plan:
         a, b = self.x(f["a"], k), self.x(f["b"], k)
         if a < self.c_ini or b > self.c_fin - 0.25:
             return False
+        if self.modo_drops == "sin" and any(a < p["fin"] and b > p["ini"] for p in self.partes_drop):
+            return False
         return all(b + margen <= o0 or a >= o1 + margen for o0, o1 in self.ocupado())
+
+    def vale(self, fid: int) -> bool:
+        """¿Se puede usar esta frase? No, si dice una palabra quitada o, con «solo el
+        estribillo», si no es del estribillo."""
+        if fid in self.quitadas:
+            return False
+        return not self.solo_estribillo or self.sec.get(self.de_frase.get(fid), {}).get("tipo") == "estribillo"
+
+    def en_drop(self, f, k) -> bool:
+        a, b = self.x(f["a"], k), self.x(f["b"], k)
+        return any(a < p["fin"] and b > p["ini"] for p in self.partes_drop)
+
+    def inicio_voz(self) -> float:
+        return min((self.x(g.frases[0]["a"], g.k) for g in self.grupos), default=self.c_fin)
 
     def usadas(self) -> set[int]:
         return {f["id"] for g in self.grupos for f in g.frases}
@@ -214,16 +259,20 @@ class _Plan:
 
     def _frases_que_caben(self, secs: list[dict], k: int, limite: float, enteras=False) -> list[dict]:
         """Frases de ``secs`` (en orden) que caben con ``k`` antes de ``limite``. Se para en la
-        primera que no cabe; con ``enteras`` solo se añaden secciones completas."""
+        primera que no cabe; con ``enteras`` solo se añaden secciones completas. Las frases
+        quitadas se saltan (se callan) y, con «solo el estribillo», se para al salir de él."""
         out = []
         for s in secs:
+            if self.solo_estribillo and s.get("tipo") != "estribillo":
+                break
+            validas = [fid for fid in s["frases"] if fid not in self.quitadas]
             trozo = []
-            for fid in s["frases"]:
+            for fid in validas:
                 f = self.frases[fid]
                 if fid in self.usadas() or self.x(f["b"], k) > limite or not self.libre(f, k):
                     break
                 trozo.append(f)
-            completa = len(trozo) == len(s["frases"])
+            completa = len(trozo) == len(validas)
             if enteras and not completa:
                 break
             out += trozo
@@ -235,12 +284,21 @@ class _Plan:
         """Lo que sigue en la canción a ``g`` con su mismo ``k``, hasta ``limite``."""
         ult = self.de_frase.get(g.frases[-1]["id"], -1)
         resto = [f for f in self.sec[ult]["frases"] if f > g.frases[-1]["id"]] if ult in self.sec else []
-        secs = ([{"frases": resto}] if resto else []) + [self.sec[i] for i in sorted(self.sec) if i > ult]
+        tipo = self.sec[ult].get("tipo") if ult in self.sec else None
+        secs = ([{"frases": resto, "tipo": tipo}] if resto else []) + [self.sec[i] for i in sorted(self.sec) if i > ult]
         return self._frases_que_caben(secs, g.k, limite)
 
     def _drops(self):
-        drops = [p for p in self.partes if p["tipo"] == "drop"]
+        """Cada drop empieza con un estribillo (o sigue el bloque de antes). Con «empezar
+        con el estribillo», la primera parte del tramo también; con drops «sin» voz, solo esa."""
+        drops = [] if self.modo_drops == "sin" else list(self.partes_drop)
+        if self.empezar_estribillo:
+            primera = next((p for p in self.partes if min(p["fin"], self.c_fin) - max(p["ini"], math.ceil(self.c_ini)) >= 4
+                            and p["fin"] > self.c_ini and not (self.modo_drops == "sin" and p["tipo"] == "drop")), None)
+            if primera is not None and primera not in drops:
+                drops = sorted(drops + [primera], key=lambda p: p["ini"])
         for n, p in enumerate(drops):
+            solo_golpe = self.modo_drops == "poca" and p["tipo"] == "drop"   # «poca»: solo el golpe del estribillo
             ini = max(p["ini"], math.ceil(self.c_ini))
             if min(p["fin"], self.c_fin) - ini < 4:
                 continue
@@ -249,7 +307,7 @@ class _Plan:
             opciones = []
             # a) seguir el bloque anterior con su mismo k, si su continuación cae aquí
             prev = next((g for g in reversed(self.grupos) if g.papel == "bloque"), None)
-            if prev is not None:
+            if prev is not None and not solo_golpe:
                 frs = self._seguir(prev, limite)
                 if frs and self.x(frs[0]["a"], prev.k) <= ini + 2:
                     nt = self.nota(frs, prev.k)
@@ -258,8 +316,9 @@ class _Plan:
             # b) el siguiente estribillo de la canción, con su golpe en el primer tiempo del drop
             for bloque in self._bloques_estribillo(self.ultima_seccion())[:2]:
                 k = int(round(ini - self.mapa.f * bloque[0]["golpe"]))
-                frs = self._frases_que_caben(bloque, k, limite)
-                if not frs or frs[0]["id"] != bloque[0]["frases"][0]:
+                frs = self._frases_que_caben(bloque[:1] if solo_golpe else bloque, k, limite)
+                primera_f = next((f for f in bloque[0]["frases"] if f not in self.quitadas), None)
+                if not frs or frs[0]["id"] != primera_f:
                     continue                    # el estribillo empieza por su principio o no va
                 nt = self.nota(frs, k)
                 if nt is not None:
@@ -283,10 +342,13 @@ class _Plan:
 
     def _pre(self):
         """Antes de cada estribillo, lo que lo precede en la canción con el mismo ``k``,
-        para que llegue sin corte al golpe (el pre-estribillo)."""
+        para que llegue sin corte al golpe (el pre-estribillo). Con «solo el estribillo», no."""
+        if self.solo_estribillo:
+            return
+        primero = min((g for g in self.grupos if g.papel == "bloque"), key=lambda g: self.x(g.frases[0]["a"], g.k), default=None)
         for g in list(self.grupos):
-            if g.papel != "bloque":
-                continue
+            if g.papel != "bloque" or (self.empezar_estribillo and g is primero):
+                continue            # «empezar con el estribillo»: nada antes del primero
             primera = g.frases[0]["id"]
             sec0 = self.de_frase.get(primera)
             if sec0 is None:
@@ -299,11 +361,14 @@ class _Plan:
             piezas = ([resto] if resto else []) + [self.sec[i]["frases"] for i in anteriores]
             nuevas = []
             for n, ids in enumerate(piezas):
+                ids = [fid for fid in ids if fid not in self.quitadas]
                 trozo = []
                 for fid in reversed(ids):
                     f = self.frases[fid]
                     if fid in self.usadas() or not self.libre(f, g.k, 0.25):
                         break
+                    if self.modo_drops == "poca" and self.en_drop(f, g.k):
+                        break       # «poca» voz en los drops: el pre-estribillo no se mete en otro drop
                     trozo.insert(0, f)
                 completa = len(trozo) == len(ids)
                 if n > 0 and not completa:
@@ -320,9 +385,13 @@ class _Plan:
     def _rellenar(self):
         """Partes largas que se han quedado sin voz: lo que sigue en la canción, en orden,
         con el golpe de la sección al empezar la parte. (En un drop solo pasa si la canción
-        no tiene un estribillo claro.)"""
+        no tiene un estribillo claro.) Con «solo el estribillo», únicamente si no ha cabido
+        en ningún drop; con «empezar con el estribillo», nada antes de él."""
+        if self.solo_estribillo and any(g.papel == "bloque" for g in self.grupos):
+            return
+        antes_no = self.inicio_voz() if self.empezar_estribillo and self.grupos else -1e9
         for p in self.partes:
-            if p is self.parte_final:
+            if p is self.parte_final or (p["tipo"] == "drop" and self.modo_drops != "normal") or p["ini"] < antes_no:
                 continue
             ini, fin = max(p["ini"], math.ceil(self.c_ini)), min(p["fin"], self.limite_final)
             if fin - ini < 6:
@@ -333,7 +402,12 @@ class _Plan:
             ult = self.ultima_seccion()
             for i in sorted(self.sec):
                 s = self.sec[i]
-                if i <= ult or (s.get("tipo") == "estribillo" and p["tipo"] != "drop"):
+                if i <= ult:
+                    continue
+                if self.solo_estribillo:
+                    if s.get("tipo") != "estribillo":
+                        continue
+                elif s.get("tipo") == "estribillo" and p["tipo"] != "drop":
                     continue
                 k = int(round(ini - self.mapa.f * s["golpe"]))
                 frs = self._frases_que_caben([self.sec[j] for j in sorted(self.sec) if j >= i], k, fin, enteras=True)
@@ -353,7 +427,7 @@ class _Plan:
             for n in range(len(fr)):
                 for m in (1, 2):
                     ids = fr[n:n + m]
-                    if len(ids) < m or any(i in self.usadas() for i in ids):
+                    if len(ids) < m or any(i in self.usadas() or not self.vale(i) for i in ids):
                         continue
                     frs = [self.frases[i] for i in ids]
                     texto = " ".join(f["texto"] for f in frs)
@@ -390,7 +464,10 @@ class _Plan:
 
     def _entrada(self):
         """Si el tramo empieza callado más de 2 compases, una frase corta de antes en la
-        canción; la primera frase de la canción es la entrada más natural."""
+        canción; la primera frase de la canción es la entrada más natural. (Con «empezar
+        con el estribillo», no: se empieza con él.)"""
+        if self.empezar_estribillo:
+            return
         inicios = [a for a, _ in self.ocupado()]
         if not inicios:
             return
@@ -433,7 +510,8 @@ class _Plan:
             trozos: list[tuple[dict | None, list[dict]]] = []
             for f in g.frases:
                 p = self.parte_de(self.x(f["a"], g.k) + 0.9)
-                if trozos and trozos[-1][0] is p:
+                salto = trozos and any(trozos[-1][1][-1]["id"] < q < f["id"] for q in self.quitadas)
+                if trozos and trozos[-1][0] is p and not salto:
                     trozos[-1][1].append(f)
                 else:
                     trozos.append((p, [f]))
