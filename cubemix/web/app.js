@@ -314,7 +314,14 @@ const App = {
 
   eventoPreparar(ev) {
     if (this.pantalla !== "preparar") this.irA("preparar");
-    if (ev.evento === "progreso") { this.barra("prep", ev.valor); if (ev.detalle) $("#prep-detalle").textContent = ev.detalle; }
+    if (ev.evento === "progreso") {
+      this.barra("prep", ev.valor);
+      if (ev.espera != null) {          // pip o los modelos trabajan callados: que se vea que sigue
+        const m = Math.floor(ev.espera / 60), s = String(ev.espera % 60).padStart(2, "0");
+        $("#prep-detalle").textContent = t(ev.paso === "modelos" ? "prep_espera_modelos" : "prep_espera",
+                                           { t: `${m}:${s}`, mb: ev.mb ? ` · ${ev.mb.toLocaleString()} MB` : "" });
+      } else if (ev.detalle) $("#prep-detalle").textContent = ev.detalle;
+    }
     if (ev.evento === "paso") $("#prep-detalle").textContent = ev.texto;
     if (ev.evento === "aviso") $("#prep-grafica").textContent = ev.texto;
     if (ev.evento === "error") { aviso(ev.texto, true); $("#b-preparar").disabled = false; }

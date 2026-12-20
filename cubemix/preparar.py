@@ -31,6 +31,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 
 from . import rutas
@@ -97,16 +98,55 @@ def _pip(args: list[str], emitir, ini: float, fin: float, total_aprox: int) -> N
            "--progress-bar", "off", *args]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                          errors="replace", creationflags=SIN_VENTANA, env=rutas.entorno_motor())
+    estado = _latido(emitir, "librerias", ini, fin, args[args.index("--target") + 1] if "--target" in args else None)
     vistos = 0
     for linea in p.stdout:
         linea = linea.strip()
         m = re.match(r"(Collecting|Downloading|Using cached|Installing collected)\s+(\S+)", linea)
         if m:
             vistos += 1
-            emitir({"evento": "progreso", "valor": round(ini + (fin - ini) * min(0.95, vistos / total_aprox), 4),
+            estado["valor"] = max(estado["valor"], ini + (fin - ini) * min(0.95, vistos / total_aprox))
+            estado["ultima"] = time.time()
+            emitir({"evento": "progreso", "valor": round(estado["valor"], 4),
                     "paso": "librerias", "detalle": m.group(2)[:60]})
+    estado["fin"] = True
     if p.wait() != 0:
         raise RuntimeError("No se han podido instalar las librerías (¿sin internet?). Mira datos/registros.")
+
+
+def _latido(emitir, paso: str, ini: float, fin: float, carpeta: str | None) -> dict:
+    """pip y la descarga de modelos se quedan callados varios minutos (torch y BS-Roformer
+    son unos GB) y la barra parecía colgada (se quedaba en el 69 %). Mientras no digan nada,
+    cada 2 s la barra avanza un poquito y la pantalla dice cuánto lleva y cuántos MB van.
+    Devuelve el estado: quien trabaja pone ``valor`` y ``ultima`` al avanzar, y ``fin``."""
+    estado = {"valor": ini, "ultima": time.time(), "fin": False}
+
+    def latir():
+        t0, mb, n = time.time(), 0, 0
+        while not estado["fin"]:
+            time.sleep(2)
+            if estado["fin"] or time.time() - estado["ultima"] < 4:
+                continue
+            n += 1
+            if carpeta and n % 3 == 1:
+                mb = _tamano_mb(carpeta)
+            estado["valor"] += (fin - 0.005 - estado["valor"]) * 0.01
+            emitir({"evento": "progreso", "valor": round(estado["valor"], 4), "paso": paso,
+                    "espera": round(time.time() - t0), "mb": mb})
+
+    threading.Thread(target=latir, daemon=True).start()
+    return estado
+
+
+def _tamano_mb(carpeta: str) -> int:
+    total = 0
+    for raiz, _, archivos in os.walk(carpeta):
+        for f in archivos:
+            try:
+                total += os.path.getsize(os.path.join(raiz, f))
+            except OSError:
+                pass
+    return round(total / 2 ** 20)
 
 
 def _poner_ffmpeg(destino: str) -> None:
@@ -168,11 +208,15 @@ def instalar(emitir, al_acabar=None) -> None:
         p = subprocess.Popen([rutas.python_motor(), "-m", "cubemix.modelos"], stdout=subprocess.PIPE,
                              stderr=open(log, "a", encoding="utf-8"), text=True, encoding="utf-8",
                              creationflags=SIN_VENTANA, env=rutas.entorno_motor(), cwd=str(rutas.RAIZ))
+        estado = _latido(emitir, "modelos", 0.75, 1.0, str(rutas.carpeta("modelos")))
         for linea in p.stdout:
             m = re.match(r"(\d+)/(\d+) (.*)", linea.strip())
             if m:
                 i, n = int(m.group(1)), int(m.group(2))
-                emitir({"evento": "progreso", "valor": round(0.75 + 0.25 * i / n, 4), "paso": "modelos", "detalle": m.group(3)})
+                estado["valor"] = max(estado["valor"], 0.75 + 0.25 * i / n)
+                estado["ultima"] = time.time()
+                emitir({"evento": "progreso", "valor": round(estado["valor"], 4), "paso": "modelos", "detalle": m.group(3)})
+        estado["fin"] = True
         if p.wait() != 0:
             raise RuntimeError("No se han podido descargar los modelos. Mira datos/registros.")
         emitir({"evento": "fin", "ok": True, "trabajo": "preparar", "segundos": round(time.time() - t0)})

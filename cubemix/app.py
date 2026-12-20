@@ -528,6 +528,7 @@ def _ventana(url: str, oculto: bool) -> bool:
         VENTANA.destroy()
 
     try:
+        _desbloquear()
         import webview
 
         _id_de_aplicacion()
@@ -542,8 +543,35 @@ def _ventana(url: str, oculto: bool) -> bool:
         if MOTOR.pagina_vista:              # la ventana llegó a funcionar: no abrir otra
             return True
         print(f"No se ha podido abrir la ventana ({e}); voy al navegador.", flush=True)
+        _apuntar(f"No se ha podido abrir la ventana: {e!r}")
         return False
     return True
+
+
+def _desbloquear() -> None:
+    """Windows marca lo que viene de un zip descargado ("Zone.Identifier") y .NET se niega
+    entonces a cargar las DLL de pythonnet y WebView2: la ventana no se abre y CubeMix
+    acababa en el navegador. Se quita la marca a las DLL que van con CubeMix (también a
+    las de una actualización)."""
+    if os.name != "nt":
+        return
+    for carpeta in {Path(sys.prefix), Path(sys.base_prefix)}:
+        for raiz, _, archivos in os.walk(carpeta):
+            for f in archivos:
+                if f.lower().endswith((".dll", ".exe", ".pyd")):
+                    try:
+                        os.remove(os.path.join(raiz, f) + ":Zone.Identifier")
+                    except OSError:
+                        pass
+
+
+def _apuntar(texto: str) -> None:
+    """Deja el error en datos/registro.txt (con pythonw no hay consola donde verlo)."""
+    try:
+        with open(rutas.datos() / "registro.txt", "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + texto + "\n")
+    except OSError:
+        pass
 
 
 def _en_navegador(url: str) -> None:
@@ -574,6 +602,18 @@ def _abrir_navegador(url: str) -> None:
     si no hay ninguno, el navegador predeterminado."""
     import webbrowser
 
+    if os.name == "nt":                 # Edge viene con Windows: ventana de aplicación, no una pestaña
+        bases = [os.environ.get(v, "") for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
+        for rel in (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe",
+                    r"BraveSoftware\Brave-Browser\Application\brave.exe"):
+            for b in bases:
+                ruta = os.path.join(b, rel)
+                if b and os.path.exists(ruta):
+                    try:
+                        subprocess.Popen([ruta, f"--app={url}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        return
+                    except OSError:
+                        pass
     if rutas.SISTEMA == "linux":
         for exe in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "brave-browser",
                     "microsoft-edge", "microsoft-edge-stable"):
