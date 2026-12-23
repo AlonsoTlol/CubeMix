@@ -8,7 +8,7 @@ Este paquete tiene dos mitades:
   biblioteca estándar, para que abra al momento aunque el motor no esté instalado.
 """
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 NOMBRE = "CubeMix"
 REPO = "AlonsoTlol/CubeMix"
 
