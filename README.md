@@ -29,7 +29,8 @@ type the level's Newgrounds ID and the MP3 is ready to replace the level's song.
 - **Checks at the end**: sync against the base song every 10 s, strong syllables on the beat,
   lyrics still understandable (Whisper on the final mix), loudness per part and the structure
   (chorus on the hit, lyrics in order and not cut, no clashes with the chords, a proper ending)
-- **Song File Hub** (Geometry Dash): tells you if someone already uploaded the same mashup
+- **Song File Hub** (Geometry Dash): tells you if someone already uploaded the same mashup, and warns you about
+  songs they don't accept and lyrics that may not be PG-16 (it only warns, it never blocks anything)
 - **Background music**: the home screen plays your finished mashups (you can pause it or skip)
 - English and Spanish
 

@@ -36,7 +36,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import NOMBRE, REPO, __version__, actualizar, proyecto, red, rutas
+from . import NOMBRE, REPO, __version__, actualizar, normas, proyecto, red, rutas
 
 mimetypes.add_type("font/ttf", ".ttf")
 mimetypes.add_type("text/javascript", ".js")
@@ -237,10 +237,12 @@ def api_newgrounds(d):
 
 
 def api_sfh(d):
+    normas_ = normas.canciones(d.get("titulo_gd", ""), d.get("letra_completa") or d.get("titulo_letra", ""))
     try:
-        return {"ok": True, **red.buscar_sfh(d.get("id"), d.get("titulo_gd", ""), d.get("titulo_letra", ""))}
+        return {"ok": True, "normas": normas_,
+                **red.buscar_sfh(d.get("id"), d.get("titulo_gd", ""), d.get("titulo_letra", ""))}
     except Exception as e:
-        return {"ok": False, "error": str(e)}
+        return {"ok": False, "error": str(e), "normas": normas_}      # sin Internet, las normas se miran igual
 
 
 def api_crear(d):
@@ -262,7 +264,10 @@ def api_proyecto(d):
     c = proyecto.carpeta(pid)
     p = proyecto.cargar(pid)
     p["preferencias"] = proyecto.preferencias(p.get("preferencias"))
-    return {"proyecto": p, "analisis": proyecto.leer_json(c / "analisis.json"),
+    a = proyecto.leer_json(c / "analisis.json")
+    # letra fuerte: solo para Geometry Dash (normas de Song File Hub); avisa, no bloquea
+    fuerte = normas.letra_de_analisis(a) if (p.get("gd") or {}).get("newgrounds") else []
+    return {"proyecto": p, "analisis": a, "letra_fuerte": fuerte,
             "colocacion": proyecto.leer_json(c / "colocacion.json"), "informe": proyecto.leer_json(c / "salida" / "informe.json"),
             "vistas": sorted(f.name for f in (c / "vista").glob("*.wav")) if (c / "vista").exists() else []}
 

@@ -326,6 +326,10 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px;
 .avisos-estructura { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 4px; }
 .aviso-e { padding: 10px 14px; border-radius: 14px; background: rgba(255, 210, 63, .12); border: 2px solid rgba(255, 210, 63, .6); font-weight: 700; }
 .aviso-e .chip { margin-left: 8px; }
+.aviso-e .lista-n { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.aviso-e .lista-n .chip { margin-left: 0; }
+.sfh .aviso-e.norma { margin-bottom: 8px; font-size: 14px; }
+.fuerte { margin-left: 6px; cursor: help; }
 .compr .ico { font-size: 34px; float: right; filter: drop-shadow(0 3px 0 var(--tinta)); }
 .compr .t { font-family: "Lilita"; font-size: 19px; margin-bottom: 6px; }
 .compr .v { font-family: "Lilita"; font-size: 32px; color: var(--verde); text-shadow: 0 3px 0 var(--tinta); }

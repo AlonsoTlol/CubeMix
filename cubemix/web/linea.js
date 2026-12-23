@@ -335,6 +335,7 @@ class Linea {
       <div class="fila"><label>${t("eco")}</label><input type="range" id="d-eco" min="0" max="0.7" step="0.05" value="${c.eco || 0}"></div>
       <div class="fila"><button class="boton peque cian" id="d-oir">${t("escuchar")}</button><button class="boton peque gris" id="d-dividir">${t("dividir")}</button><button class="boton peque rojo" id="d-quitar">${t("quitar")}</button></div>`;
     caja.querySelector(".texto-clip").textContent = "“" + c.texto + "”";
+    this.marcarFuerte(caja.querySelector(".texto-clip"), c);
     caja.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { c.k += +b.dataset.k; this.colocarClip(c); this.detalle(); this.cambiado(); });
     caja.querySelector("#d-zona").onchange = e => { c.zona = e.target.value; this.colocarClip(c); this.cambiado(); };
     caja.querySelector("#d-db").oninput = e => { c.db = +e.target.value; caja.querySelector("#d-db-v").textContent = c.db.toFixed(1) + " dB"; };
@@ -361,6 +362,17 @@ class Linea {
     this.pintarClips(); this.detalle(); this.cambiado();
   }
 
+  /** Letra que Song File Hub podría no aceptar (solo Geometry Dash): un 🔞 con el motivo. */
+  marcarFuerte(el, { a, b }) {
+    const f = (this.fuerte || []).filter(x => x.a < b - .02 && x.b > a + .02);
+    if (!f.length) return;
+    const m = document.createElement("span");
+    m.className = "fuerte";
+    m.textContent = "🔞";
+    m.title = t("norma_letra") + "\n" + f.map(x => `${t("fuerte_" + x.tipo)}: “${x.texto}”`).join("\n");
+    el.appendChild(m);
+  }
+
   // ------------------------------------------------------------------ biblioteca (arrastrar al carril)
   biblioteca() {
     const caja = document.getElementById("biblioteca");
@@ -373,6 +385,7 @@ class Linea {
       el.innerHTML = `<span class="tipo ${s.tipo}">${t(s.tipo)}</span><span class="tx"></span>`;
       el.querySelector(".tx").textContent = s.texto.length > 90 ? s.texto.slice(0, 88) + "…" : s.texto;
       el.title = `${tiempoBonito(s.a)} → ${tiempoBonito(s.b)}`;
+      this.marcarFuerte(el, s);
       el.addEventListener("dragstart", e => { this.arrastrandoSec = s; e.dataTransfer.setData("text/plain", "cubemix"); e.dataTransfer.effectAllowed = "copy"; });
       el.addEventListener("dblclick", () => this.reproducirSeccion(s));
       caja.appendChild(el);

@@ -428,6 +428,7 @@ const App = {
     $("#ed-compas").className = "chip " + (ok ? "ok" : "aviso");
     $("#ed-compas").innerHTML = `<span class="punto"></span>${ok ? t("compas_ok") : t("compas_duda")} · ${g.pruebas.coinciden}/3 + ${v.pruebas.coinciden}/3 ${t("pruebas")}`;
     this.irA("editor");
+    this.linea.fuerte = d.letra_fuerte || [];
     await this.linea.cargar(pid, A, d.colocacion);
     if (d.colocacion && d.colocacion.aviso === "no_pega" && !d.colocacion.editada) aviso(t("no_pega"), true);
     if (d.colocacion && d.colocacion.aviso === "nada" && !d.colocacion.editada) aviso(t("pref_nada"), true);
@@ -646,8 +647,7 @@ const App = {
     const caja = $("#sfh");
     caja.innerHTML = `<span class="chip">${t("sfh_mirando")}</span>`;
     try {
-      const r = await api("sfh", { id: this.gd.info.id || null, titulo_gd: this.gd.info.titulo, titulo_letra: l.split(" - ").pop() });
-      if (!r.ok) throw new Error(r.error);
+      const r = await api("sfh", { id: this.gd.info.id || null, titulo_gd: this.gd.info.titulo, titulo_letra: l.split(" - ").pop(), letra_completa: l });
       this.ultimoSFH = r;
       this.pintarSFH(r);
     } catch (e) { this.ultimoSFH = null; caja.innerHTML = `<span class="chip mal">${t("sfh_error")}</span>`; }
@@ -655,13 +655,18 @@ const App = {
 
   pintarSFH(r) {
     const caja = $("#sfh");
-    if (r.mismo_mashup.length) {
+    if (!r.ok) {
+      caja.innerHTML = `<span class="chip mal">${t("sfh_error")}</span>`;
+    } else if (r.mismo_mashup.length) {
       caja.innerHTML = `<span class="chip aviso"><span class="punto"></span>${t("sfh_existe")}</span><div class="lista"></div>`;
       caja.querySelector(".lista").innerHTML = r.mismo_mashup.map(x => `<div>🎵 ${escapar(x.songName)} <span style="opacity:.7">(${escapar(x.name)}, ${x.downloads ?? 0} ⬇)</span></div>`).join("");
     } else {
       caja.innerHTML = `<span class="chip ok"><span class="punto"></span>${t("sfh_nadie")}</span>` +
         (r.ejemplos.length ? `<div class="lista"><div>${t("sfh_otros")}</div>${r.ejemplos.map(x => `<div>🎵 ${escapar(x.songName)}</div>`).join("")}</div>` : "");
     }
+    // canciones que Song File Hub no acepta: van lo primero
+    caja.insertAdjacentHTML("afterbegin", (r.normas || []).map(x =>
+      `<div class="aviso-e norma">⚠ ${escapar(t("norma_" + x.id))} <span class="chip">${escapar(x.nombre)}</span></div>`).join(""));
   },
 
   validar() {
@@ -701,7 +706,7 @@ const App = {
       if (new URLSearchParams(location.search).has("silencio")) $("#res-audio").muted = true;
     }
     $("#res-archivo").textContent = "💿 " + I.archivo;
-    $("#res-nota-gd").classList.toggle("oculto", !(this.proyecto.gd && this.proyecto.gd.newgrounds));
+    ["#res-nota-gd", "#res-nota-sfh"].forEach(q => $(q).classList.toggle("oculto", !(this.proyecto.gd && this.proyecto.gd.newgrounds)));
     $("#res-trofeo").textContent = I.todo_ok ? "🏆" : "🔧";
     $("#res-titulo").textContent = I.todo_ok ? t("res_titulo") : t("res_aviso");
     const pc = v => v == null ? "–" : Math.round(v * 100) + "%";
@@ -717,6 +722,13 @@ const App = {
         d: I.estructura_ok ? t("res_estructura_bien") : t("res_estructura_mal"), ico: "🧩" } : null,
     ].filter(Boolean);
     const av = I.estructura || [];
+    // letra fuerte que ha quedado dentro del mashup (normas de Song File Hub, solo Geometry Dash)
+    const puestos = ((this.datos.colocacion || {}).clips || []).filter(c => !c.silencio);
+    const fuerte = (this.datos.letra_fuerte || []).filter(x => puestos.some(c => c.a < x.b - .02 && c.b > x.a + .02));
+    $("#res-normas").classList.toggle("oculto", !fuerte.length);
+    $("#res-normas").innerHTML = !fuerte.length ? "" : `<div class="aviso-e">🔞 ${escapar(t("norma_letra"))}<div class="lista-n">` +
+      [...new Map(fuerte.map(x => [x.tipo + x.texto.toLowerCase(), x])).values()].map(x =>
+        `<span class="chip aviso">${escapar(t("fuerte_" + x.tipo))}: “${escapar(x.texto)}”</span>`).join(" ") + "</div></div>";
     $("#res-estructura").classList.toggle("oculto", !av.length);
     $("#res-estructura").innerHTML = av.map(x => `<div class="aviso-e">⚠ ${escapar(t("est_" + x.id))} <span class="chip">${escapar(t("compas"))} ${x.compas}</span></div>`).join("");
     $("#res-compr").innerHTML = tarjetas.map(x => `<div class="compr ${x.ok ? "" : "aviso"}"><span class="ico">${x.ico}</span><div class="t">${escapar(x.t)}</div><div class="v">${escapar(x.v)}</div><div class="d">${escapar(x.d)}</div></div>`).join("");
